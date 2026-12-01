@@ -21,8 +21,9 @@ coverage/
 *.jks
 *.keystore
 
-# Linux (berkas sementara hasil build Flutter)
+# Linux dan Windows (berkas sementara hasil build Flutter)
 **/linux/flutter/ephemeral/
+**/windows/flutter/ephemeral/
 
 # Data pribadi dan kredensial (jangan pernah di-commit)
 .env

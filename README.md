@@ -22,7 +22,7 @@ Repositori ini menggantikan [Interface-Display](https://github.com/MoodInBME/Int
 </p>
 
 > [!NOTE]
-> **Status (28 Okt 2026):** belum ada kode. Pengembangan dimulai di milestone M3, diawali uji kelayakan Flutter di Jetson.
+> **Status (1 Des 2026):** kerangka tampilan cermin sudah ada dan diuji di laptop dengan data simulasi. Belum diuji di Jetson; aplikasi pendamping Android belum dimulai.
 
 ## Dua aplikasi, satu basis kode
 
@@ -42,6 +42,32 @@ Repositori ini menggantikan [Interface-Display](https://github.com/MoodInBME/Int
 </table>
 
 Keduanya dibangun dengan Flutter supaya tema, komponen, dan model pesan cukup ditulis sekali lalu dipakai bersama.
+
+## Menjalankan tampilan cermin
+
+Tampilan cermin membaca topik kontrak IPC 2.1.0 (inferensi, kualitas sinyal, gestur, suara, cuaca) dan mengirim `moodin/ui/command` serta `moodin/voice/request`. Lencana **Simulasi** tampil bila aplikasi berjalan tanpa broker atau bila pesan yang diterima bertanda simulasi.
+
+```powershell
+flutter pub get
+flutter test
+# Tanpa broker, data dari simulator di dalam aplikasi:
+flutter run -d windows --dart-define=MOODIN_SIMULASI=true
+# Dengan mosquitto lokal dan layanan Software-Architecture (python -m layanan.gestur --kamera sim, dst.):
+flutter run -d windows --dart-define=MOODIN_BROKER=localhost:1883
+```
+
+Di Jetson, ganti `-d windows` dengan `-d linux`. Kredensial broker dibaca dari variabel lingkungan `MOODIN_MQTT_USER` dan `MOODIN_MQTT_PASS`.
+
+| Masukan | Arti di layar |
+| --- | --- |
+| `gesture/event` `pointer` | kursor lingkaran mengikuti telunjuk |
+| `gesture/event` `select` | menekan tombol di bawah kursor |
+| `gesture/event` `back` | kembali ke beranda |
+| `voice/event` | `mulai_sesi`, `lihat_hasil`, `kembali`, `cuaca`, `latihan_napas` |
+| `signal/quality` | lencana sinyal; terputus bila tidak ada pesan lebih dari 5 detik |
+| `inference/result` | label suasana hati, detak jantung, HRV; `decision_margin` tidak ditampilkan |
+
+Tidak ada layar foto atau pendaftaran wajah.
 
 ## Desain awal (era GEMASTIK)
 

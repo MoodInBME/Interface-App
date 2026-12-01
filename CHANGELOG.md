@@ -8,6 +8,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Ditambahkan
 
+- Kerangka tampilan cermin Flutter (`lib/`, `test/`, `pubspec.yaml`): layar beranda, ukur, hasil, dan latihan napas; lencana simulasi, broker, dan kualitas sinyal; kursor gestur; sumber MQTT dan simulator di dalam aplikasi. Membaca kontrak IPC 2.1.0. **[lintas repo]** ADR-17 dan kontrak 2.1.0 di MoodIn-master; layanan gestur, suara, dan cuaca di Software-Architecture.
 - `README.md` berisi tujuan, rencana milestone M3, dan prinsip tampilan.
 - `.gitignore` untuk proyek Flutter/Dart dan berkas rahasia.
 - `CHANGELOG.md`.
