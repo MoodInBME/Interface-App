@@ -1,0 +1,11 @@
+# Akhir baris (ISU-063): Git menormalkan teks ke LF di indeks. Skrip shell dan Python
+# tetap LF di salinan kerja agar sama di laptop Windows dan Jetson.
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+
+# Biner: tidak dikonversi dan tidak di-diff sebagai teks.
+*.png binary
+*.jpg binary
+*.pdf binary
+*.onnx binary
