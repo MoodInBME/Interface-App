@@ -24,6 +24,9 @@ class StatusCermin extends ChangeNotifier {
   StreamSubscription<PesanMasuk>? _langganan;
 
   Layar layar = Layar.beranda;
+
+  /// Waktu fase ukur dimulai, untuk hitung mundur di layar ukur.
+  DateTime? mulaiUkurPada;
   HasilInferensi? hasil;
   KualitasSinyal? sinyal;
   DateTime? _sinyalTerakhir;
@@ -51,6 +54,8 @@ class StatusCermin extends ChangeNotifier {
       notifyListeners();
     });
   }
+
+  DateTime sekarang() => _jam();
 
   StatusSinyal get statusSinyal {
     final s = sinyal;
@@ -146,6 +151,7 @@ class StatusCermin extends ChangeNotifier {
     sorotCuaca = false;
     _sinyalTerakhir = null;
     layar = Layar.ukur;
+    mulaiUkurPada = _jam();
     kursor = null;
     _perintah('start_session');
     notifyListeners();

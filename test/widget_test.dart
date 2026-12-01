@@ -48,10 +48,11 @@ Future<(SumberUji, StatusCermin)> pasang(WidgetTester tester) async {
   return (sumber, status);
 }
 
-/// Posisi tengah widget dalam koordinat [0, 1] layar uji.
+/// Posisi tengah widget dalam koordinat [0, 1] kanvas cermin (kanvas diskalakan ke layar).
 Offset posisiNormal(WidgetTester tester, Finder f) {
   final c = tester.getCenter(f);
-  return Offset(c.dx / 800, c.dy / 1280);
+  final k = tester.getRect(find.byKey(kunciKanvas));
+  return Offset((c.dx - k.left) / k.width, (c.dy - k.top) / k.height);
 }
 
 void main() {
@@ -90,7 +91,7 @@ void main() {
     expect(find.text('Sinyal baik'), findsOneWidget);
     status.terima(PesanMasuk(Topik.kualitasSinyal, pesan({'face_detected': false, 'snr_db': 0.0})));
     await tester.pump();
-    expect(find.text('Sinyal kurang'), findsOneWidget);
+    expect(find.text('Sinyal buruk'), findsOneWidget);
     status.terima(PesanMasuk(
         Topik.hasil,
         pesan({
@@ -108,7 +109,7 @@ void main() {
     expect(find.text('Rileks'), findsOneWidget);
     expect(find.text('72 bpm'), findsOneWidget);
     expect(find.text('tidak tersedia'), findsOneWidget);
-    expect(find.text('Simulasi'), findsOneWidget);
+    expect(find.text('Data simulasi'), findsOneWidget);
     expect(find.textContaining('%'), findsNothing); // decision_margin tidak tampil sebagai persen
     expect(sumber.perintah(), ['start_session', 'show_result']);
   });
@@ -161,7 +162,7 @@ void main() {
     await tester.pumpWidget(AplikasiCermin(status: status));
     await sumber.mulai();
     await tester.pump();
-    expect(find.text('Simulasi'), findsOneWidget);
+    expect(find.text('Data simulasi'), findsOneWidget);
     await tester.tap(find.text('Mulai pemeriksaan'));
     await tester.pump(const Duration(seconds: 3));
     expect(status.layar, Layar.hasil);

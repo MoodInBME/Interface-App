@@ -1,12 +1,27 @@
 // Layar cermin: beranda, ukur, hasil, napas, ditambah lencana status dan kursor gestur.
-// Tidak ada layar foto atau pendaftaran wajah (ISU-055, ADR-14).
+// Tata letak mengikuti Spesifikasi UI MoodIn v1 bagian 5 pada kanvas 1080 x 1920 yang
+// diskalakan ke layar. Tidak ada layar foto, pendaftaran wajah, atau pratinjau kamera
+// (ISU-055, ADR-14): pengguna sudah melihat pantulannya sendiri di cermin.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../status/status_cermin.dart';
 import 'tema.dart';
+
+/// Lama fase ukur yang ditampilkan sebagai hitung mundur. Mengikuti fase_ukur di config
+/// Software-Architecture (60 s); belum dikirim lewat kontrak, jadi diset saat build.
+const durasiUkurS = int.fromEnvironment('MOODIN_DURASI_UKUR_S', defaultValue: 60);
+
+const kunciKanvas = ValueKey('kanvas_cermin');
+
+const _namaBulan = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+];
+const _namaHari = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
 class AplikasiCermin extends StatelessWidget {
   const AplikasiCermin({super.key, required this.status});
@@ -43,7 +58,7 @@ class _LayarCerminState extends State<LayarCermin> {
     s.cariTarget = _cariTarget;
   }
 
-  /// Posisi kursor [0, 1] ke tombol di bawahnya, lewat kotak render tiap tombol.
+  /// Posisi kursor [0, 1] pada kanvas ke tombol di bawahnya, lewat kotak render tiap tombol.
   Object? _cariTarget(Offset posisi) {
     final akar = _akar.currentContext?.findRenderObject() as RenderBox?;
     if (akar == null) return null;
@@ -53,8 +68,9 @@ class _LayarCerminState extends State<LayarCermin> {
     for (final e in _kunci.entries) {
       final kotak = e.value.currentContext?.findRenderObject() as RenderBox?;
       if (kotak == null || !kotak.attached) continue;
-      final asal = kotak.localToGlobal(Offset.zero);
-      if ((asal & kotak.size).contains(titik)) return e.key;
+      final kiriAtas = kotak.localToGlobal(Offset.zero);
+      final kananBawah = kotak.localToGlobal(kotak.size.bottomRight(Offset.zero));
+      if (Rect.fromPoints(kiriAtas, kananBawah).contains(titik)) return e.key;
     }
     return null;
   }
@@ -65,25 +81,42 @@ class _LayarCerminState extends State<LayarCermin> {
     final isi = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (ikon != null) ...[Icon(ikon, size: 26), const SizedBox(width: 10)],
+        if (ikon != null) ...[Icon(ikon, size: 40), const SizedBox(width: Jarak.s)],
         Text(label),
       ],
     );
-    const pad = EdgeInsets.symmetric(horizontal: 28, vertical: 18);
+    final bentuk = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radius.kartu));
+    const pad = EdgeInsets.symmetric(horizontal: Jarak.xl, vertical: Jarak.m);
+    final gaya = Theme.of(context).textTheme.labelLarge;
     return Padding(
       key: kunci,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: utama
-          ? FilledButton(onPressed: aksi, style: FilledButton.styleFrom(padding: pad), child: isi)
-          : OutlinedButton(
-              onPressed: aksi,
-              style: OutlinedButton.styleFrom(
-                padding: pad,
-                foregroundColor: Warna.teks,
-                side: const BorderSide(color: Warna.garis, width: 1.5),
+      padding: const EdgeInsets.symmetric(vertical: Jarak.xs),
+      child: SizedBox(
+        width: 720,
+        child: utama
+            ? FilledButton(
+                onPressed: aksi,
+                style: FilledButton.styleFrom(
+                  padding: pad,
+                  shape: bentuk,
+                  textStyle: gaya,
+                  backgroundColor: Warna.pengukuran,
+                  foregroundColor: Warna.teks,
+                ),
+                child: isi,
+              )
+            : OutlinedButton(
+                onPressed: aksi,
+                style: OutlinedButton.styleFrom(
+                  padding: pad,
+                  shape: bentuk,
+                  textStyle: gaya,
+                  foregroundColor: Warna.teks,
+                  side: const BorderSide(color: Warna.garis, width: 2),
+                ),
+                child: isi,
               ),
-              child: isi,
-            ),
+      ),
     );
   }
 
@@ -100,33 +133,33 @@ class _LayarCerminState extends State<LayarCermin> {
           Layar.napas => _napas(context),
         };
         return Scaffold(
-          body: SafeArea(
-            child: LayoutBuilder(
-              builder: (context, batas) => Stack(
-                key: _akar,
-                children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _bilahStatus(context),
-                            Expanded(child: Center(child: SingleChildScrollView(child: isi))),
-                          ],
-                        ),
+          body: Center(
+            child: FittedBox(
+              child: SizedBox(
+                key: kunciKanvas,
+                width: Kanvas.lebar,
+                height: Kanvas.tinggi,
+                child: Stack(
+                  key: _akar,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(Kanvas.tepiAman),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(height: Kanvas.tinggiPitaAtas, child: _pitaAtas()),
+                          Expanded(child: isi),
+                        ],
                       ),
                     ),
-                  ),
-                  if (s.kursor != null)
-                    Positioned(
-                      left: s.kursor!.dx * batas.maxWidth - 14,
-                      top: s.kursor!.dy * batas.maxHeight - 14,
-                      child: const IgnorePointer(child: _Kursor()),
-                    ),
-                ],
+                    if (s.kursor != null)
+                      Positioned(
+                        left: s.kursor!.dx * Kanvas.lebar - 24,
+                        top: s.kursor!.dy * Kanvas.tinggi - 24,
+                        child: const IgnorePointer(child: _Kursor()),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -135,36 +168,28 @@ class _LayarCerminState extends State<LayarCermin> {
     );
   }
 
-  Widget _bilahStatus(BuildContext context) {
-    final lencana = <Widget>[
-      if (s.simulasi) const _Lencana('Simulasi', Warna.peringatan),
-      if (!s.simulasi && !s.brokerTersambung) const _Lencana('Broker terputus', Warna.peringatan),
-      if (s.layar == Layar.ukur) _lencanaSinyal(),
-    ];
-    return Row(
+  Widget _pitaAtas() {
+    return Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: Jarak.s,
+      runSpacing: Jarak.xs,
       children: [
-        const _Jam(),
-        const SizedBox(width: 16),
-        // Lencana boleh turun ke baris kedua di layar sempit, tidak meluap.
-        Expanded(
-          child: Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 8,
-            runSpacing: 8,
-            children: lencana,
-          ),
-        ),
+        if (s.simulasi) const _LencanaSimulasi(),
+        if (!s.simulasi && !s.brokerTersambung) const _Lencana('Broker terputus', Warna.terputus),
       ],
     );
   }
 
-  Widget _lencanaSinyal() {
-    return switch (s.statusSinyal) {
-      StatusSinyal.menunggu => const _Lencana('Menunggu sinyal', Warna.teksRedup),
-      StatusSinyal.baik => const _Lencana('Sinyal baik', Warna.baik),
-      StatusSinyal.kurang => const _Lencana('Sinyal kurang', Warna.peringatan),
-      StatusSinyal.terputus => const _Lencana('Sinyal terputus', Warna.peringatan),
+  // Di layar ukur lencana sinyal hanya tampil besar di tengah, tidak diulang di pita atas.
+  Widget _lencanaSinyal({bool besar = false}) {
+    final (teks, warna) = switch (s.statusSinyal) {
+      StatusSinyal.menunggu => ('Menunggu sinyal', Warna.terputus),
+      StatusSinyal.baik => ('Sinyal baik', Warna.sinyalBaik),
+      StatusSinyal.kurang => ('Sinyal buruk', Warna.sinyalBuruk),
+      StatusSinyal.terputus => ('Sinyal terputus', Warna.terputus),
     };
+    return _Lencana(teks, warna, besar: besar);
   }
 
   Widget _beranda(BuildContext context) {
@@ -172,25 +197,19 @@ class _LayarCerminState extends State<LayarCermin> {
     final c = s.cuaca;
     return Column(
       children: [
-        Text('Selamat datang', style: t.displayMedium, textAlign: TextAlign.center),
-        const SizedBox(height: 12),
-        if (c != null)
-          Text(
-            [
-              if (c.suhuC != null) '${c.suhuC!.toStringAsFixed(0)}°C',
-              c.kondisi,
-              if (c.basi) 'data lama',
-            ].join(' · '),
-            style: s.sorotCuaca ? t.headlineMedium : t.bodyLarge,
-            textAlign: TextAlign.center,
-          ),
-        const SizedBox(height: 40),
+        const SizedBox(height: Jarak.xxl),
+        _Jam(status: s),
+        const SizedBox(height: Jarak.xxl),
+        Text('Selamat datang', style: t.headlineMedium, textAlign: TextAlign.center),
+        const Spacer(),
         _tombol('mulai', 'Mulai pemeriksaan', s.mulaiSesi, utama: true),
         _tombol('napas', 'Latihan napas', s.bukaNapas),
         _tombol('suara', 'Perintah suara', s.dengar, ikon: Icons.mic_none),
-        const SizedBox(height: 16),
+        const SizedBox(height: Jarak.m),
         Text('Arahkan telunjuk ke tombol, lalu cubit untuk memilih.',
             style: t.bodyMedium, textAlign: TextAlign.center),
+        const SizedBox(height: Jarak.xl),
+        if (c != null) _KartuCuaca(suhu: c.suhuC, kondisi: c.kondisi, basi: c.basi, sorot: s.sorotCuaca),
       ],
     );
   }
@@ -198,18 +217,21 @@ class _LayarCerminState extends State<LayarCermin> {
   Widget _ukur(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final pesan = switch (s.statusSinyal) {
-      StatusSinyal.kurang => 'Wajah kurang terlihat. Hadap ke cermin dan tetap diam.',
+      StatusSinyal.kurang => 'Wajah kurang terlihat. Hadap ke cermin.',
       StatusSinyal.terputus => 'Sinyal terhenti. Pastikan wajah terlihat kamera.',
-      _ => 'Hadap ke cermin dan tetap diam.',
+      _ => 'Tetap diam dan jangan bicara.',
     };
     return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text('Sedang mengukur', style: t.headlineMedium, textAlign: TextAlign.center),
-        const SizedBox(height: 16),
+        Text('Sedang mengukur', style: t.headlineLarge, textAlign: TextAlign.center),
+        const SizedBox(height: Jarak.xl),
+        _HitungMundur(status: s),
+        const SizedBox(height: Jarak.xl),
         Text(pesan, style: t.bodyLarge, textAlign: TextAlign.center),
-        const SizedBox(height: 32),
-        const SizedBox(width: 56, height: 56, child: CircularProgressIndicator(strokeWidth: 3)),
-        const SizedBox(height: 40),
+        const SizedBox(height: Jarak.xl),
+        _lencanaSinyal(besar: true),
+        const SizedBox(height: Jarak.xxl),
         _tombol('batal', 'Batal', s.kembali),
       ],
     );
@@ -219,27 +241,37 @@ class _LayarCerminState extends State<LayarCermin> {
     final t = Theme.of(context).textTheme;
     final h = s.hasil;
     if (h == null) {
-      return Text('Belum ada hasil.', style: t.bodyLarge, textAlign: TextAlign.center);
+      return Center(child: Text('Belum ada hasil.', style: t.bodyLarge, textAlign: TextAlign.center));
     }
     String angka(double? v, String satuan) =>
         h.physioUsed && v != null ? '${v.toStringAsFixed(0)} $satuan' : 'tidak tersedia';
+    final kartu = Warna.mood[h.moodId] ?? Warna.permukaan;
     return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text('Suasana hati', style: t.bodyMedium, textAlign: TextAlign.center),
-        Text(h.moodLabel, style: t.displayMedium, textAlign: TextAlign.center),
-        const SizedBox(height: 28),
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: 40,
-          runSpacing: 16,
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: Jarak.xl, horizontal: Jarak.l),
+          decoration: BoxDecoration(color: kartu, borderRadius: BorderRadius.circular(Radius.kartu)),
+          child: Column(
+            children: [
+              Text('Suasana hati', style: t.bodyMedium!.copyWith(color: Warna.teksDiKartu)),
+              const SizedBox(height: Jarak.xs),
+              Text(h.moodLabel, style: t.displayLarge!.copyWith(color: Warna.teksDiKartu)),
+            ],
+          ),
+        ),
+        const SizedBox(height: Jarak.xl),
+        Row(
           children: [
-            _Angka(label: 'Detak jantung', nilai: angka(h.heartRateBpm, 'bpm')),
-            _Angka(label: 'HRV (RMSSD)', nilai: angka(h.hrvMs, 'ms')),
+            Expanded(child: _Angka(label: 'Detak jantung', nilai: angka(h.heartRateBpm, 'bpm'))),
+            const SizedBox(width: Jarak.m),
+            Expanded(child: _Angka(label: 'HRV (RMSSD)', nilai: angka(h.hrvMs, 'ms'))),
           ],
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: Jarak.xl),
         Text('Hasil ini bukan diagnosis medis.', style: t.bodyMedium, textAlign: TextAlign.center),
-        const SizedBox(height: 32),
+        const SizedBox(height: Jarak.xl),
         _tombol('kembali', 'Kembali', s.kembali, utama: true),
         _tombol('napas_hasil', 'Latihan napas', s.bukaNapas),
       ],
@@ -249,12 +281,14 @@ class _LayarCerminState extends State<LayarCermin> {
   Widget _napas(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Text('Latihan napas', style: t.headlineMedium, textAlign: TextAlign.center),
-        const SizedBox(height: 20),
-        Text('Tarik napas 4 hitungan, tahan 4, hembuskan 6. Ulangi lima kali.',
-            style: t.bodyLarge, textAlign: TextAlign.center),
-        const SizedBox(height: 40),
+        Text('Latihan napas', style: t.headlineLarge, textAlign: TextAlign.center),
+        const SizedBox(height: Jarak.xl),
+        const _LingkaranNapas(),
+        const SizedBox(height: Jarak.xl),
+        Text('Tarik napas 4 hitungan, tahan 4, hembuskan 6.', style: t.bodyLarge, textAlign: TextAlign.center),
+        const SizedBox(height: Jarak.xxl),
         _tombol('selesai', 'Selesai', s.kembali, utama: true),
       ],
     );
@@ -262,19 +296,75 @@ class _LayarCerminState extends State<LayarCermin> {
 }
 
 class _Lencana extends StatelessWidget {
-  const _Lencana(this.teks, this.warna);
+  const _Lencana(this.teks, this.warna, {this.besar = false});
   final String teks;
   final Color warna;
+  final bool besar;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: EdgeInsets.symmetric(horizontal: besar ? Jarak.l : Jarak.m, vertical: besar ? Jarak.s : Jarak.xs),
       decoration: BoxDecoration(
-        border: Border.all(color: warna, width: 1.5),
-        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: warna, width: besar ? 4 : 2),
+        borderRadius: BorderRadius.circular(Radius.blok),
       ),
-      child: Text(teks, style: TextStyle(color: warna, fontSize: 16, fontWeight: FontWeight.w600)),
+      child: Text(teks,
+          style: TextStyle(color: warna, fontSize: besar ? 36 : 28, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+/// Lencana simulasi berlatar terisi agar tidak tertukar dengan lencana status lain.
+class _LencanaSimulasi extends StatelessWidget {
+  const _LencanaSimulasi();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: Jarak.m, vertical: Jarak.xs),
+      decoration: BoxDecoration(color: Warna.simulasiLatar, borderRadius: BorderRadius.circular(Radius.blok)),
+      child: const Text('Data simulasi',
+          style: TextStyle(color: Warna.simulasiTeks, fontSize: 28, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+class _KartuCuaca extends StatelessWidget {
+  const _KartuCuaca({required this.suhu, required this.kondisi, required this.basi, required this.sorot});
+  final double? suhu;
+  final String kondisi;
+  final bool basi;
+  final bool sorot;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(Jarak.l),
+      decoration: BoxDecoration(
+        color: Warna.permukaan,
+        borderRadius: BorderRadius.circular(Radius.kartu),
+        border: Border.all(color: sorot ? Warna.akuisisi : Warna.garis, width: sorot ? 4 : 2),
+      ),
+      child: Row(
+        children: [
+          if (suhu != null) ...[
+            Text('${suhu!.toStringAsFixed(0)}°C', style: t.headlineLarge),
+            const SizedBox(width: Jarak.l),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(kondisi, style: t.bodyLarge),
+                if (basi) Text('data lama', style: t.bodyMedium),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -287,11 +377,19 @@ class _Angka extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    return Column(
-      children: [
-        Text(nilai, style: t.headlineMedium),
-        Text(label, style: t.bodyMedium),
-      ],
+    return Container(
+      padding: const EdgeInsets.all(Jarak.m),
+      decoration: BoxDecoration(
+        color: Warna.permukaan,
+        borderRadius: BorderRadius.circular(Radius.kartu),
+        border: Border.all(color: Warna.garis, width: 2),
+      ),
+      child: Column(
+        children: [
+          Text(nilai, style: t.headlineMedium),
+          Text(label, style: t.bodyMedium),
+        ],
+      ),
     );
   }
 }
@@ -302,31 +400,24 @@ class _Kursor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 28,
-      height: 28,
+      width: 48,
+      height: 48,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: Warna.aksen, width: 3),
+        border: Border.all(color: Warna.akuisisi, width: 4),
       ),
     );
   }
 }
 
-class _Jam extends StatefulWidget {
-  const _Jam();
-
-  @override
-  State<_Jam> createState() => _JamState();
-}
-
-class _JamState extends State<_Jam> {
+/// Detak satu detik untuk jam dan hitung mundur. Timer dibatalkan saat widget dilepas.
+mixin _Detak<T extends StatefulWidget> on State<T> {
   late final Timer _timer;
-  DateTime _t = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 10), (_) => setState(() => _t = DateTime.now()));
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
   }
 
   @override
@@ -334,12 +425,99 @@ class _JamState extends State<_Jam> {
     _timer.cancel();
     super.dispose();
   }
+}
+
+class _Jam extends StatefulWidget {
+  const _Jam({required this.status});
+  final StatusCermin status;
+
+  @override
+  State<_Jam> createState() => _JamState();
+}
+
+class _JamState extends State<_Jam> with _Detak {
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final w = widget.status.sekarang();
+    String dua(int v) => v.toString().padLeft(2, '0');
+    return Column(
+      children: [
+        Text('${dua(w.hour)}.${dua(w.minute)}', style: t.displayLarge),
+        Text('${_namaHari[w.weekday - 1]}, ${w.day} ${_namaBulan[w.month - 1]} ${w.year}',
+            style: t.headlineMedium!.copyWith(color: Warna.teksRedup)),
+      ],
+    );
+  }
+}
+
+class _HitungMundur extends StatefulWidget {
+  const _HitungMundur({required this.status});
+  final StatusCermin status;
+
+  @override
+  State<_HitungMundur> createState() => _HitungMundurState();
+}
+
+class _HitungMundurState extends State<_HitungMundur> with _Detak {
+  @override
+  Widget build(BuildContext context) {
+    final mulai = widget.status.mulaiUkurPada ?? widget.status.sekarang();
+    final lewat = widget.status.sekarang().difference(mulai).inSeconds;
+    final sisa = math.max(0, durasiUkurS - lewat);
+    return Text(
+      sisa > 0 ? '$sisa' : 'Menunggu hasil',
+      style: Theme.of(context).textTheme.displayLarge!.copyWith(fontSize: sisa > 0 ? 160 : 64),
+    );
+  }
+}
+
+/// Lingkaran membesar 4 s, tetap 4 s, mengecil 6 s. Perubahan halus tanpa kedip.
+class _LingkaranNapas extends StatefulWidget {
+  const _LingkaranNapas();
+
+  @override
+  State<_LingkaranNapas> createState() => _LingkaranNapasState();
+}
+
+class _LingkaranNapasState extends State<_LingkaranNapas> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(seconds: 14))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  double _skala(double f) {
+    final t = f * 14;
+    if (t < 4) return Curves.easeInOut.transform(t / 4);
+    if (t < 8) return 1;
+    return 1 - Curves.easeInOut.transform((t - 8) / 6);
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      '${_t.hour.toString().padLeft(2, '0')}.${_t.minute.toString().padLeft(2, '0')}',
-      style: Theme.of(context).textTheme.titleLarge,
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) {
+        final d = 240 + 240 * _skala(_c.value);
+        return SizedBox(
+          width: 480,
+          height: 480,
+          child: Center(
+            child: Container(
+              width: d,
+              height: d,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: Warna.pengukuran, width: 4),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

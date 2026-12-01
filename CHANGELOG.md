@@ -8,6 +8,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Ditambahkan
 
+- Token desain Spesifikasi UI MoodIn v1 di `lib/ui/tema.dart` (warna cermin, status, mood; skala huruf 28 sampai 96 px; jarak dan radius) dan tata letak layar beranda, ukur, hasil, napas pada kanvas 1080 x 1920: jam dan tanggal, kartu cuaca, hitung mundur fase ukur, lencana sinyal besar, kartu mood berwarna, lingkaran napas tanpa kedip. Lencana simulasi kini berlatar terisi. `test/tangkapan_test.dart` membuat tangkapan layar mode simulasi.
 - Kerangka tampilan cermin Flutter (`lib/`, `test/`, `pubspec.yaml`): layar beranda, ukur, hasil, dan latihan napas; lencana simulasi, broker, dan kualitas sinyal; kursor gestur; sumber MQTT dan simulator di dalam aplikasi. Membaca kontrak IPC 2.1.0. **[lintas repo]** ADR-17 dan kontrak 2.1.0 di MoodIn-master; layanan gestur, suara, dan cuaca di Software-Architecture.
 - `README.md` berisi tujuan, rencana milestone M3, dan prinsip tampilan.
 - `.gitignore` untuk proyek Flutter/Dart dan berkas rahasia.

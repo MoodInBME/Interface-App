@@ -1,0 +1,128 @@
+// Tangkapan layar mode simulasi 1080 x 1920 untuk ditinjau terhadap Spesifikasi UI v1.
+// Dilewati kecuali MOODIN_TANGKAPAN berisi folder keluaran di luar repo, misalnya:
+//   $env:MOODIN_TANGKAPAN = "C:\Users\Jeremia\MoodIn\_TA_Repo_Tools\desain_ui\tangkapan"
+//   flutter test test/tangkapan_test.dart
+//
+// Uji widget memakai huruf Ahem (kotak). Untuk tangkapan, huruf sistem yang setara metrik
+// dengan Arimo dimuat dengan nama keluarga Arimo, dan ikon Material dari SDK Flutter.
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:moodin_cermin/data/sumber.dart';
+import 'package:moodin_cermin/kontrak/kontrak.dart';
+import 'package:moodin_cermin/status/status_cermin.dart';
+import 'package:moodin_cermin/ui/cermin.dart';
+
+class _SumberDiam implements SumberPesan {
+  @override
+  Stream<PesanMasuk> get pesan => const Stream.empty();
+  @override
+  Stream<bool> get tersambung => const Stream.empty();
+  @override
+  bool get simulasi => true;
+  @override
+  String get sessionId => 'tangkapan';
+  @override
+  Future<void> mulai() async {}
+  @override
+  void kirim(String topik, String payload) {}
+  @override
+  Future<void> tutup() async {}
+}
+
+String _pesan(Map<String, Object?> isi) =>
+    jsonEncode({'schema_version': '2.1.0', 'session_id': 'sim', 'ts': 1, ...isi});
+
+Future<void> _muatHuruf(String keluarga, List<String> berkas) async {
+  final loader = FontLoader(keluarga);
+  var ada = false;
+  for (final b in berkas) {
+    final f = File(b);
+    if (f.existsSync()) {
+      loader.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+      ada = true;
+    }
+  }
+  if (ada) await loader.load();
+}
+
+void main() {
+  final folder = Platform.environment['MOODIN_TANGKAPAN'];
+
+  testWidgets('tangkapan layar beranda, ukur, hasil, napas', (tester) async {
+    final win = Platform.environment['WINDIR'] ?? r'C:\Windows';
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '';
+    await tester.runAsync(() async {
+      await _muatHuruf('Arimo', [
+        '$win\\Fonts\\arial.ttf',
+        '$win\\Fonts\\arialbd.ttf',
+        '/usr/share/fonts/truetype/croscore/Arimo-Regular.ttf',
+        '/usr/share/fonts/truetype/croscore/Arimo-Bold.ttf',
+      ]);
+      await _muatHuruf('MaterialIcons', ['$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
+    });
+    tester.view.physicalSize = const Size(1080, 1920);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final status = StatusCermin(_SumberDiam(), jam: () => DateTime(2026, 12, 1, 9, 30, 20))..mulaiDengar();
+    final batas = GlobalKey();
+    await tester.pumpWidget(RepaintBoundary(key: batas, child: AplikasiCermin(status: status)));
+    final keluar = Directory(folder!)..createSync(recursive: true);
+
+    Future<void> simpan(String nama) async {
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.runAsync(() async {
+        final rb = batas.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final img = await rb.toImage();
+        final png = await img.toByteData(format: ui.ImageByteFormat.png);
+        File('${keluar.path}${Platform.pathSeparator}$nama.png').writeAsBytesSync(png!.buffer.asUint8List());
+      });
+    }
+
+    status.terima(PesanMasuk(
+        Topik.cuaca,
+        _pesan({
+          'temperature_c': 30.5,
+          'humidity_pct': 71,
+          'weather_code': 1101,
+          'condition': 'Berawan sebagian',
+          'observed_at': 1,
+          'source': 'simulasi',
+          'stale': false,
+        })));
+    await simpan('01_beranda');
+
+    status.mulaiSesi();
+    status.terima(PesanMasuk(Topik.kualitasSinyal, _pesan({'face_detected': true, 'snr_db': 5.2})));
+    await simpan('02_ukur');
+
+    status.terima(PesanMasuk(
+        Topik.hasil,
+        _pesan({
+          'mood_id': 3,
+          'mood_label': 'Rileks',
+          'decision_margin': 0.6,
+          'valence': 0.4,
+          'arousal': -0.3,
+          'heart_rate_bpm': 72.0,
+          'hrv_ms': 48.0,
+          'physio_used': true,
+          'simulated': true,
+        })));
+    status.terima(PesanMasuk(
+        Topik.gestur, _pesan({'seq': 1, 'gesture': 'pointer', 'x': 0.5, 'y': 0.78, 'score': 0.9})));
+    await simpan('03_hasil');
+
+    status.bukaNapas();
+    await tester.pump(const Duration(seconds: 3));
+    await simpan('04_napas');
+    expect(keluar.listSync().whereType<File>().where((f) => f.path.endsWith('.png')).length, greaterThanOrEqualTo(4));
+  }, skip: folder == null);
+}
