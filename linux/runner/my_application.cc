@@ -14,6 +14,30 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+// Kanvas cermin 1080 x 1920 potret (Spesifikasi UI v1). Bila area kerja monitor lebih kecil,
+// jendela dikecilkan dengan rasio 9:16 yang sama; isi Flutter diskalakan FittedBox. Di Jetson
+// dengan layar 1080 x 1920, ukuran ini sama dengan layar penuh dikurangi panel desktop.
+static void atur_ukuran_potret(GtkWindow* window) {
+  const int lebar_kanvas = 1080, tinggi_kanvas = 1920, cadangan_bingkai = 48;
+  int lebar = lebar_kanvas / 2, tinggi = tinggi_kanvas / 2;
+  GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(window));
+  GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+  if (monitor == nullptr && gdk_display_get_n_monitors(display) > 0) {
+    monitor = gdk_display_get_monitor(display, 0);  // Wayland tidak punya monitor utama
+  }
+  if (monitor != nullptr) {
+    GdkRectangle kerja;
+    gdk_monitor_get_workarea(monitor, &kerja);  // satuan logis GTK
+    tinggi = MIN(tinggi_kanvas, kerja.height - cadangan_bingkai);
+    lebar = tinggi * lebar_kanvas / tinggi_kanvas;
+    if (lebar > kerja.width) {
+      lebar = kerja.width;
+      tinggi = lebar * tinggi_kanvas / lebar_kanvas;
+    }
+  }
+  gtk_window_set_default_size(window, MAX(lebar, 270), MAX(tinggi, 480));
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -52,7 +76,7 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "moodin_cermin");
   }
 
-  gtk_window_set_default_size(window, 1280, 720);
+  atur_ukuran_potret(window);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

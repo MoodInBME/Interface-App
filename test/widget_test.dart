@@ -7,6 +7,7 @@ import 'package:moodin_cermin/data/sumber.dart';
 import 'package:moodin_cermin/kontrak/kontrak.dart';
 import 'package:moodin_cermin/status/status_cermin.dart';
 import 'package:moodin_cermin/ui/cermin.dart';
+import 'package:moodin_cermin/ui/tema.dart';
 
 /// Sumber palsu: pesan dimasukkan uji, pesan keluar dicatat.
 class SumberUji implements SumberPesan {
@@ -168,5 +169,59 @@ void main() {
     expect(status.layar, Layar.hasil);
     expect(status.hasil!.simulated, isTrue);
     await sumber.tutup();
+  });
+
+  testWidgets('target pilih minimal 96 px di kanvas', (tester) async {
+    final (_, status) = await pasang(tester);
+    final skala = tester.getSize(find.byKey(kunciKanvas)).height / Kanvas.tinggi;
+    void periksa() {
+      for (final f in [find.byType(FilledButton), find.byType(OutlinedButton)]) {
+        for (final e in f.evaluate()) {
+          final ukuran = tester.getSize(find.byWidget(e.widget)) / skala;
+          expect(ukuran.shortestSide, greaterThanOrEqualTo(targetMinimal), reason: '$ukuran');
+        }
+      }
+    }
+
+    periksa();
+    status.mulaiSesi();
+    await tester.pump();
+    periksa();
+  });
+
+  testWidgets('kartu hasil: mood, tingkat stres, keyakinan (usulan 2.2.0)', (tester) async {
+    final (_, status) = await pasang(tester);
+    status.mulaiSesi();
+    status.terima(PesanMasuk(
+        Topik.hasil,
+        jsonEncode({
+          'schema_version': '2.2.0',
+          'session_id': 's1',
+          'ts': 1,
+          'mood_id': 3,
+          'mood_label': 'Rileks',
+          'decision_margin': 0.6,
+          'valence': 0.4,
+          'arousal': -0.3,
+          'heart_rate_bpm': 72.0,
+          'hrv_ms': 54.0,
+          'physio_used': true,
+          'simulated': true,
+          'stress_level': 0,
+          'stress_label': 'Normal',
+          'stress_probability': 0.72,
+        })));
+    await tester.pump();
+    expect(find.text('Rileks'), findsOneWidget);
+    expect(find.text('Normal'), findsOneWidget);
+    expect(find.text('72%'), findsOneWidget);
+    expect(find.text('RMSSD'), findsOneWidget);
+    expect(find.text('54 ms'), findsOneWidget);
+    // Tanpa field stres (kontrak 2.1.0) kartu tetap tampil dan menulis belum tersedia.
+    status.terima(PesanMasuk(Topik.hasil, pesan({'mood_id': 4, 'mood_label': 'Netral', 'decision_margin': 0.3})));
+    await tester.pump();
+    expect(find.text('belum tersedia'), findsNWidgets(2));
+    expect(() => HasilInferensi.dariJson(pesan({'mood_id': 0, 'mood_label': 'Ceria', 'stress_probability': 1.2})),
+        throwsA(isA<PesanTidakSah>()));
   });
 }

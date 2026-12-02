@@ -7,6 +7,10 @@ import 'dart:convert';
 
 const versiKontrak = '2.1.0';
 
+/// Versi usulan ADR-18 (Diusulkan): field tingkat stres di inference/result. Hanya dipakai
+/// sumber simulasi sampai kontrak 2.2.0 disetujui; field baru bersifat opsional.
+const versiKontrakUsulan = '2.2.0';
+
 abstract final class Topik {
   static const presence = 'moodin/presence';
   static const kualitasSinyal = 'moodin/signal/quality';
@@ -64,6 +68,9 @@ class HasilInferensi {
     required this.physioUsed,
     required this.simulated,
     required this.ts,
+    this.stressLevel,
+    this.stressLabel,
+    this.stressProbability,
   });
 
   factory HasilInferensi.dariJson(String payload) {
@@ -81,6 +88,9 @@ class HasilInferensi {
       physioUsed: d['physio_used'] == true,
       simulated: d['simulated'] == true,
       ts: d['ts']! as int,
+      stressLevel: _tingkatStres(d['stress_level']),
+      stressLabel: d['stress_label'] is String ? d['stress_label']! as String : null,
+      stressProbability: _peluang(d['stress_probability']),
     );
   }
 
@@ -94,6 +104,28 @@ class HasilInferensi {
   final bool physioUsed;
   final bool simulated;
   final int ts;
+
+  /// Usulan 2.2.0: 0 Normal, 1 Stres Ringan, 2 Stres Akut (nama kelas menunggu KK-KELAS).
+  /// null = jalur stres belum memberi hasil.
+  final int? stressLevel;
+  final String? stressLabel;
+
+  /// Usulan 2.2.0: peluang terkalibrasi untuk kelas stres terpilih, boleh tampil sebagai
+  /// persen. Berbeda dengan decision_margin, yang menurut kontrak bukan peluang.
+  final double? stressProbability;
+}
+
+int? _tingkatStres(Object? v) {
+  if (v == null) return null;
+  if (v is! int || v < 0 || v > 2) throw PesanTidakSah('stress_level di luar 0..2');
+  return v;
+}
+
+double? _peluang(Object? v) {
+  final p = _angka(v);
+  if (p == null) return null;
+  if (p < 0 || p > 1) throw PesanTidakSah('stress_probability di luar 0..1');
+  return p;
 }
 
 class KualitasSinyal {

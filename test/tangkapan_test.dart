@@ -36,8 +36,8 @@ class _SumberDiam implements SumberPesan {
   Future<void> tutup() async {}
 }
 
-String _pesan(Map<String, Object?> isi) =>
-    jsonEncode({'schema_version': '2.1.0', 'session_id': 'sim', 'ts': 1, ...isi});
+String _pesan(Map<String, Object?> isi, {String versi = '2.1.0'}) =>
+    jsonEncode({'schema_version': versi, 'session_id': 'sim', 'ts': 1, ...isi});
 
 Future<void> _muatHuruf(String keluarga, List<String> berkas) async {
   final loader = FontLoader(keluarga);
@@ -112,10 +112,13 @@ void main() {
           'valence': 0.4,
           'arousal': -0.3,
           'heart_rate_bpm': 72.0,
-          'hrv_ms': 48.0,
+          'hrv_ms': 54.0,
           'physio_used': true,
           'simulated': true,
-        })));
+          'stress_level': 0,
+          'stress_label': 'Normal',
+          'stress_probability': 0.72,
+        }, versi: '2.2.0')));
     status.terima(PesanMasuk(
         Topik.gestur, _pesan({'seq': 1, 'gesture': 'pointer', 'x': 0.5, 'y': 0.78, 'score': 0.9})));
     await simpan('03_hasil');
@@ -123,6 +126,26 @@ void main() {
     status.bukaNapas();
     await tester.pump(const Duration(seconds: 3));
     await simpan('04_napas');
-    expect(keluar.listSync().whereType<File>().where((f) => f.path.endsWith('.png')).length, greaterThanOrEqualTo(4));
+
+    // Varian: hasil dari kontrak 2.1.0 tanpa field stres, dan layar ukur dengan sinyal buruk.
+    status.kembali();
+    status.mulaiSesi();
+    status.terima(PesanMasuk(Topik.kualitasSinyal, _pesan({'face_detected': false, 'snr_db': 0.0})));
+    await simpan('05_ukur_sinyal_buruk');
+    status.terima(PesanMasuk(
+        Topik.hasil,
+        _pesan({
+          'mood_id': 1,
+          'mood_label': 'Cemas',
+          'decision_margin': 0.4,
+          'valence': -0.4,
+          'arousal': 0.5,
+          'heart_rate_bpm': 88.0,
+          'hrv_ms': null,
+          'physio_used': true,
+          'simulated': true,
+        })));
+    await simpan('06_hasil_tanpa_stres');
+    expect(keluar.listSync().whereType<File>().where((f) => f.path.endsWith('.png')).length, greaterThanOrEqualTo(6));
   }, skip: folder == null);
 }

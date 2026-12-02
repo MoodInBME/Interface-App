@@ -53,10 +53,8 @@ class SumberSimulasi implements SumberPesan {
   @override
   Stream<bool> get tersambung => _status.stream;
 
-  String _isi(Map<String, Object?> isi) => _bungkus(sessionId, isi);
-
-  void _terbit(String topik, Map<String, Object?> isi) {
-    if (!_pesan.isClosed) _pesan.add(PesanMasuk(topik, _isi(isi)));
+  void _terbit(String topik, Map<String, Object?> isi, {String versi = versiKontrak}) {
+    if (!_pesan.isClosed) _pesan.add(PesanMasuk(topik, _bungkus(sessionId, isi, versi: versi)));
   }
 
   @override
@@ -96,17 +94,25 @@ class SumberSimulasi implements SumberPesan {
       });
       if (detik * 1000 >= jedaHasil.inMilliseconds) {
         t.cancel();
-        _terbit(Topik.hasil, {
-          'mood_id': 3,
-          'mood_label': 'Rileks',
-          'decision_margin': 0.6,
-          'valence': 0.4,
-          'arousal': -0.3,
-          'heart_rate_bpm': 70 + _acak.nextInt(10).toDouble(),
-          'hrv_ms': 40 + _acak.nextInt(20).toDouble(),
-          'physio_used': true,
-          'simulated': true,
-        });
+        // Field stres mengikuti usulan kontrak 2.2.0 (ADR-18); angka hanya contoh tampilan.
+        _terbit(
+          Topik.hasil,
+          {
+            'mood_id': 3,
+            'mood_label': 'Rileks',
+            'decision_margin': 0.6,
+            'valence': 0.4,
+            'arousal': -0.3,
+            'heart_rate_bpm': 70 + _acak.nextInt(10).toDouble(),
+            'hrv_ms': 40 + _acak.nextInt(20).toDouble(),
+            'physio_used': true,
+            'simulated': true,
+            'stress_level': 0,
+            'stress_label': 'Normal',
+            'stress_probability': 0.72,
+          },
+          versi: versiKontrakUsulan,
+        );
       }
     }));
   }
@@ -132,8 +138,9 @@ class SumberSimulasi implements SumberPesan {
   }
 }
 
-String _bungkus(String sessionId, Map<String, Object?> isi) => jsonEncode({
-      'schema_version': versiKontrak,
+String _bungkus(String sessionId, Map<String, Object?> isi, {String versi = versiKontrak}) =>
+    jsonEncode({
+      'schema_version': versi,
       'session_id': sessionId,
       ...isi,
       'ts': DateTime.now().toUtc().millisecondsSinceEpoch,

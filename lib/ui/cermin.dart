@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../kontrak/kontrak.dart';
 import '../status/status_cermin.dart';
 import 'tema.dart';
 
@@ -81,12 +82,15 @@ class _LayarCerminState extends State<LayarCermin> {
     final isi = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (ikon != null) ...[Icon(ikon, size: 40), const SizedBox(width: Jarak.s)],
-        Text(label),
+        if (ikon != null) ...[Icon(ikon, size: SkalaHuruf.isi * 1.2), const SizedBox(width: Jarak.s)],
+        // Label panjang diperkecil, bukan dipotong, bila tidak muat di lebar tombol.
+        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(label))),
       ],
     );
     final bentuk = RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radius.kartu));
     const pad = EdgeInsets.symmetric(horizontal: Jarak.xl, vertical: Jarak.m);
+    // Tinggi minimal 96 px agar target sentuh dan kursor gestur cukup besar (tema.dart).
+    const ukuranMin = Size(targetMinimal * 2, targetMinimal);
     final gaya = Theme.of(context).textTheme.labelLarge;
     return Padding(
       key: kunci,
@@ -98,6 +102,7 @@ class _LayarCerminState extends State<LayarCermin> {
                 onPressed: aksi,
                 style: FilledButton.styleFrom(
                   padding: pad,
+                  minimumSize: ukuranMin,
                   shape: bentuk,
                   textStyle: gaya,
                   backgroundColor: Warna.pengukuran,
@@ -109,6 +114,7 @@ class _LayarCerminState extends State<LayarCermin> {
                 onPressed: aksi,
                 style: OutlinedButton.styleFrom(
                   padding: pad,
+                  minimumSize: ukuranMin,
                   shape: bentuk,
                   textStyle: gaya,
                   foregroundColor: Warna.teks,
@@ -154,8 +160,8 @@ class _LayarCerminState extends State<LayarCermin> {
                     ),
                     if (s.kursor != null)
                       Positioned(
-                        left: s.kursor!.dx * Kanvas.lebar - 24,
-                        top: s.kursor!.dy * Kanvas.tinggi - 24,
+                        left: s.kursor!.dx * Kanvas.lebar - _Kursor.diameter / 2,
+                        top: s.kursor!.dy * Kanvas.tinggi - _Kursor.diameter / 2,
                         child: const IgnorePointer(child: _Kursor()),
                       ),
                   ],
@@ -245,28 +251,17 @@ class _LayarCerminState extends State<LayarCermin> {
     }
     String angka(double? v, String satuan) =>
         h.physioUsed && v != null ? '${v.toStringAsFixed(0)} $satuan' : 'tidak tersedia';
-    final kartu = Warna.mood[h.moodId] ?? Warna.permukaan;
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: Jarak.xl, horizontal: Jarak.l),
-          decoration: BoxDecoration(color: kartu, borderRadius: BorderRadius.circular(Radius.kartu)),
-          child: Column(
-            children: [
-              Text('Suasana hati', style: t.bodyMedium!.copyWith(color: Warna.teksDiKartu)),
-              const SizedBox(height: Jarak.xs),
-              Text(h.moodLabel, style: t.displayLarge!.copyWith(color: Warna.teksDiKartu)),
-            ],
-          ),
-        ),
+        _KartuHasil(hasil: h),
         const SizedBox(height: Jarak.xl),
         Row(
           children: [
             Expanded(child: _Angka(label: 'Detak jantung', nilai: angka(h.heartRateBpm, 'bpm'))),
             const SizedBox(width: Jarak.m),
-            Expanded(child: _Angka(label: 'HRV (RMSSD)', nilai: angka(h.hrvMs, 'ms'))),
+            // hrv_ms di kontrak adalah RMSSD; nama fitur ditulis apa adanya.
+            Expanded(child: _Angka(label: 'RMSSD', nilai: angka(h.hrvMs, 'ms'))),
           ],
         ),
         const SizedBox(height: Jarak.xl),
@@ -310,7 +305,10 @@ class _Lencana extends StatelessWidget {
         borderRadius: BorderRadius.circular(Radius.blok),
       ),
       child: Text(teks,
-          style: TextStyle(color: warna, fontSize: besar ? 36 : 28, fontWeight: FontWeight.w700)),
+          style: TextStyle(
+              color: warna,
+              fontSize: besar ? SkalaHuruf.isi : SkalaHuruf.minimal,
+              fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -325,7 +323,7 @@ class _LencanaSimulasi extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: Jarak.m, vertical: Jarak.xs),
       decoration: BoxDecoration(color: Warna.simulasiLatar, borderRadius: BorderRadius.circular(Radius.blok)),
       child: const Text('Data simulasi',
-          style: TextStyle(color: Warna.simulasiTeks, fontSize: 28, fontWeight: FontWeight.w700)),
+          style: TextStyle(color: Warna.simulasiTeks, fontSize: SkalaHuruf.minimal, fontWeight: FontWeight.w700)),
     );
   }
 }
@@ -369,6 +367,63 @@ class _KartuCuaca extends StatelessWidget {
   }
 }
 
+/// Kartu hasil Gambar 3.1: suasana hati, tingkat stres, dan keyakinan. Permukaan gelap
+/// dengan strip dan garis tepi berwarna mood (ISU-128).
+class _KartuHasil extends StatelessWidget {
+  const _KartuHasil({required this.hasil});
+  final HasilInferensi hasil;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final h = hasil;
+    final aksen = Warna.mood[h.moodId] ?? Warna.garis;
+    final p = h.stressProbability;
+    Widget baris(String label, String nilai, {TextStyle? gaya}) => Padding(
+          padding: const EdgeInsets.only(top: Jarak.m),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              SizedBox(width: 340, child: Text(label, style: t.bodyMedium)),
+              Expanded(child: Text(nilai, style: gaya ?? t.headlineMedium)),
+            ],
+          ),
+        );
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Warna.permukaan,
+        borderRadius: BorderRadius.circular(Radius.kartu),
+        border: Border.all(color: aksen, width: 4),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(width: 24, color: aksen),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(Jarak.l, Jarak.l, Jarak.l, Jarak.xl),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Suasana hati', style: t.bodyMedium),
+                    Text(h.moodLabel, style: t.displayLarge!.copyWith(color: aksen)),
+                    baris('Tingkat stres', h.stressLabel ?? 'belum tersedia'),
+                    baris('Keyakinan stres', p == null ? 'belum tersedia' : '${(p * 100).round()}%'),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Angka extends StatelessWidget {
   const _Angka({required this.label, required this.nilai});
   final String label;
@@ -397,11 +452,14 @@ class _Angka extends StatelessWidget {
 class _Kursor extends StatelessWidget {
   const _Kursor();
 
+  /// Diameter lingkaran kursor; target pilih di bawahnya minimal targetMinimal (96 px).
+  static const diameter = 72.0;
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 48,
-      height: 48,
+      width: diameter,
+      height: diameter,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(color: Warna.akuisisi, width: 4),
@@ -467,7 +525,10 @@ class _HitungMundurState extends State<_HitungMundur> with _Detak {
     final sisa = math.max(0, durasiUkurS - lewat);
     return Text(
       sisa > 0 ? '$sisa' : 'Menunggu hasil',
-      style: Theme.of(context).textTheme.displayLarge!.copyWith(fontSize: sisa > 0 ? 160 : 64),
+      style: Theme.of(context)
+          .textTheme
+          .displayLarge!
+          .copyWith(fontSize: sisa > 0 ? SkalaHuruf.angkaBesar : SkalaHuruf.judul),
     );
   }
 }
