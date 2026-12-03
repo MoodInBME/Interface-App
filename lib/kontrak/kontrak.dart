@@ -71,6 +71,9 @@ class HasilInferensi {
     this.stressLevel,
     this.stressLabel,
     this.stressProbability,
+    this.qualityPassed,
+    this.faceTrackedRatio,
+    this.pulseSnrDb,
   });
 
   factory HasilInferensi.dariJson(String payload) {
@@ -91,6 +94,9 @@ class HasilInferensi {
       stressLevel: _tingkatStres(d['stress_level']),
       stressLabel: d['stress_label'] is String ? d['stress_label']! as String : null,
       stressProbability: _peluang(d['stress_probability']),
+      qualityPassed: d['quality_passed'] is bool ? d['quality_passed']! as bool : null,
+      faceTrackedRatio: _angka(d['face_tracked_ratio']),
+      pulseSnrDb: _angka(d['pulse_snr_db']),
     );
   }
 
@@ -113,6 +119,14 @@ class HasilInferensi {
   /// Usulan 2.2.0: peluang terkalibrasi untuk kelas stres terpilih, boleh tampil sebagai
   /// persen. Berbeda dengan decision_margin, yang menurut kontrak bukan peluang.
   final double? stressProbability;
+
+  /// Usulan 2.2.0: gerbang mutu sesi. false = data belum cukup; kategori mood tidak boleh
+  /// ditampilkan. null = pesan 2.1.0 tanpa gerbang (dianggap lulus, seperti sebelumnya).
+  final bool? qualityPassed;
+  final double? faceTrackedRatio;
+  final double? pulseSnrDb;
+
+  bool get dataCukup => qualityPassed != false;
 }
 
 int? _tingkatStres(Object? v) {

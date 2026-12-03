@@ -20,12 +20,14 @@ import 'package:moodin_cermin/status/status_cermin.dart';
 import 'package:moodin_cermin/ui/cermin.dart';
 
 class _SumberDiam implements SumberPesan {
+  _SumberDiam({this.simulasi = true});
   @override
   Stream<PesanMasuk> get pesan => const Stream.empty();
+  // Sumber bukan simulasi dianggap tersambung ke broker agar pita atas tidak menulis terputus.
   @override
-  Stream<bool> get tersambung => const Stream.empty();
+  Stream<bool> get tersambung => simulasi ? const Stream.empty() : Stream.value(true);
   @override
-  bool get simulasi => true;
+  final bool simulasi;
   @override
   String get sessionId => 'tangkapan';
   @override
@@ -146,6 +148,45 @@ void main() {
           'simulated': true,
         })));
     await simpan('06_hasil_tanpa_stres');
-    expect(keluar.listSync().whereType<File>().where((f) => f.path.endsWith('.png')).length, greaterThanOrEqualTo(6));
+
+    // Sesi 16: gerbang mutu gagal (usulan 2.2.0) dan hasil model nyata, dari sumber bukan
+    // simulasi agar pita atas tidak memuat lencana simulasi dari pesan sebelumnya.
+    final nyata = StatusCermin(_SumberDiam(simulasi: false), jam: () => DateTime(2026, 12, 1, 9, 30, 20))
+      ..mulaiDengar();
+    await tester.pumpWidget(RepaintBoundary(key: batas, child: AplikasiCermin(status: nyata)));
+    nyata.mulaiSesi();
+    nyata.terima(PesanMasuk(
+        Topik.hasil,
+        _pesan({
+          'mood_id': 4,
+          'mood_label': 'Netral',
+          'decision_margin': 0.0,
+          'valence': 0.0,
+          'arousal': 0.0,
+          'physio_used': false,
+          'simulated': false,
+          'quality_passed': false,
+          'face_tracked_ratio': 0.42,
+          'pulse_snr_db': -6.0,
+        }, versi: '2.2.0')));
+    await simpan('07_hasil_data_belum_cukup');
+    nyata.mulaiSesi();
+    nyata.terima(PesanMasuk(
+        Topik.hasil,
+        _pesan({
+          'mood_id': 0,
+          'mood_label': 'Ceria',
+          'decision_margin': 0.7,
+          'valence': 0.5,
+          'arousal': 0.4,
+          'heart_rate_bpm': 81.0,
+          'physio_used': true,
+          'simulated': false,
+          'quality_passed': true,
+          'face_tracked_ratio': 0.97,
+          'pulse_snr_db': 4.2,
+        }, versi: '2.2.0')));
+    await simpan('08_hasil_model_nyata');
+    expect(keluar.listSync().whereType<File>().where((f) => f.path.endsWith('.png')).length, greaterThanOrEqualTo(8));
   }, skip: folder == null);
 }

@@ -13,6 +13,10 @@ enum Layar { beranda, ukur, hasil, napas }
 
 enum StatusSinyal { menunggu, baik, kurang, terputus }
 
+/// Status mikrofon yang ditampilkan: siap (tidak merekam) atau mendengarkan satu perintah.
+/// Audio tidak pernah sampai ke UI; status ini hanya mengikuti permintaan dan niat suara.
+enum StatusMikrofon { siap, mendengarkan }
+
 class StatusCermin extends ChangeNotifier {
   StatusCermin(this.sumber, {DateTime Function()? jam}) : _jam = jam ?? DateTime.now;
 
@@ -36,6 +40,11 @@ class StatusCermin extends ChangeNotifier {
   Offset? kursor;
   int pesanDitolak = 0;
   String? galatTerakhir;
+  StatusMikrofon mikrofon = StatusMikrofon.siap;
+  Timer? _batasDengar;
+
+  /// Lama tunggu niat suara: listen_s bawaan 4 s ditambah jeda jaringan.
+  static const batasDengar = Duration(seconds: 7);
 
   /// Target yang bisa dipilih gestur: kunci -> aksi. Diisi oleh widget TargetGestur.
   final Map<Object, VoidCallback> target = {};
@@ -85,6 +94,7 @@ class StatusCermin extends ChangeNotifier {
         case Topik.niatSuara:
           final s = PeristiwaSuara.dariJson(m.payload);
           _simulasiDariPesan |= s.simulasi;
+          _selesaiDengar();
           _niat(s.niat);
         case Topik.cuaca:
           final c = Cuaca.dariJson(m.payload);
@@ -171,11 +181,26 @@ class StatusCermin extends ChangeNotifier {
   }
 
   void dengar() {
+    if (mikrofon == StatusMikrofon.mendengarkan) return;
     sumber.kirim(Topik.permintaanSuara, permintaanDengar(sumber.sessionId));
+    mikrofon = StatusMikrofon.mendengarkan;
+    _batasDengar?.cancel();
+    _batasDengar = Timer(batasDengar, () {
+      _selesaiDengar();
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void _selesaiDengar() {
+    _batasDengar?.cancel();
+    _batasDengar = null;
+    mikrofon = StatusMikrofon.siap;
   }
 
   @override
   void dispose() {
+    _batasDengar?.cancel();
     _langganan?.cancel();
     super.dispose();
   }

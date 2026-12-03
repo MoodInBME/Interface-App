@@ -211,6 +211,7 @@ class _LayarCerminState extends State<LayarCermin> {
         _tombol('mulai', 'Mulai pemeriksaan', s.mulaiSesi, utama: true),
         _tombol('napas', 'Latihan napas', s.bukaNapas),
         _tombol('suara', 'Perintah suara', s.dengar, ikon: Icons.mic_none),
+        _StatusMikrofon(status: s.mikrofon),
         const SizedBox(height: Jarak.m),
         Text('Arahkan telunjuk ke tombol, lalu cubit untuk memilih.',
             style: t.bodyMedium, textAlign: TextAlign.center),
@@ -239,6 +240,12 @@ class _LayarCerminState extends State<LayarCermin> {
         _lencanaSinyal(besar: true),
         const SizedBox(height: Jarak.xxl),
         _tombol('batal', 'Batal', s.kembali),
+        // Cuaca tetap terlihat selama fase ukur; data basi ditandai, dan kegagalan layanan
+        // cuaca tidak memengaruhi pengukuran karena prosesnya terpisah (ADR-17).
+        if (s.cuaca != null) ...[
+          const SizedBox(height: Jarak.xl),
+          _KartuCuaca(suhu: s.cuaca!.suhuC, kondisi: s.cuaca!.kondisi, basi: s.cuaca!.basi, sorot: false),
+        ],
       ],
     );
   }
@@ -251,9 +258,31 @@ class _LayarCerminState extends State<LayarCermin> {
     }
     String angka(double? v, String satuan) =>
         h.physioUsed && v != null ? '${v.toStringAsFixed(0)} $satuan' : 'tidak tersedia';
+    if (!h.dataCukup) {
+      // Gerbang mutu gagal: tidak ada kategori atau angka yang ditampilkan sebagai hasil.
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _LencanaSumber(simulasi: h.simulated),
+          const SizedBox(height: Jarak.l),
+          Text('Data belum cukup, ulangi', style: t.headlineLarge, textAlign: TextAlign.center),
+          const SizedBox(height: Jarak.m),
+          Text(
+            _alasanGerbang(h),
+            style: t.bodyLarge,
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: Jarak.xxl),
+          _tombol('ulangi', 'Ulangi pemeriksaan', s.mulaiSesi, utama: true),
+          _tombol('kembali', 'Kembali', s.kembali),
+        ],
+      );
+    }
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
+        _LencanaSumber(simulasi: h.simulated),
+        const SizedBox(height: Jarak.m),
         _KartuHasil(hasil: h),
         const SizedBox(height: Jarak.xl),
         Row(
@@ -285,6 +314,47 @@ class _LayarCerminState extends State<LayarCermin> {
         Text('Tarik napas 4 hitungan, tahan 4, hembuskan 6.', style: t.bodyLarge, textAlign: TextAlign.center),
         const SizedBox(height: Jarak.xxl),
         _tombol('selesai', 'Selesai', s.kembali, utama: true),
+      ],
+    );
+  }
+}
+
+String _alasanGerbang(HasilInferensi h) {
+  final r = h.faceTrackedRatio;
+  final snr = h.pulseSnrDb;
+  final bagian = <String>[
+    if (r != null) 'Wajah terlacak ${(r * 100).round()}% waktu.',
+    if (snr != null) 'Sinyal denyut lemah.',
+  ];
+  return [...bagian, 'Hadap ke cermin, jangan bergerak, lalu ulangi.'].join(' ');
+}
+
+/// Asal hasil di kartu: model nyata di perangkat, atau data simulasi.
+class _LencanaSumber extends StatelessWidget {
+  const _LencanaSumber({required this.simulasi});
+  final bool simulasi;
+
+  @override
+  Widget build(BuildContext context) {
+    return simulasi ? const _LencanaSimulasi() : const _Lencana('Model nyata', Warna.akuisisi);
+  }
+}
+
+class _StatusMikrofon extends StatelessWidget {
+  const _StatusMikrofon({required this.status});
+  final StatusMikrofon status;
+
+  @override
+  Widget build(BuildContext context) {
+    final dengar = status == StatusMikrofon.mendengarkan;
+    final warna = dengar ? Warna.pengukuran : Warna.teksRedup;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(dengar ? Icons.mic : Icons.mic_off, size: SkalaHuruf.keterangan, color: warna),
+        const SizedBox(width: Jarak.xs),
+        Text(dengar ? 'Mendengarkan' : 'Mikrofon tidak merekam',
+            style: TextStyle(fontSize: SkalaHuruf.keterangan, color: warna)),
       ],
     );
   }

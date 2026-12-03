@@ -19,6 +19,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Diubah
 
+- Halaman uji pendahuluan: lencana sumber "Model nyata" atau "Data simulasi" di kartu hasil; gerbang mutu (usulan kontrak 2.2.0) menampilkan "Data belum cukup, ulangi" tanpa kategori bila `quality_passed` false; status mikrofon di beranda (audio tidak pernah sampai ke UI); kartu cuaca juga tampil selama fase ukur. Uji widget untuk navigasi gestur, status mikrofon, cuaca, dan kartu hasil model nyata. **[lintas repo]** Software-Architecture `layanan/inferensi.py`; MoodIn-master ADR-18.
 - Tampilan cermin untuk 32 inci dari 0,5 sampai 1 m: skala huruf `SkalaHuruf` di `lib/ui/tema.dart` (teks minimal 36 px), target pilih minimal 96 px, kursor 72 px. Kartu hasil gelap beraksen warna mood menggantikan kartu pastel (ISU-128) dan memuat suasana hati, tingkat stres, dan keyakinan stres; field stres mengikuti usulan kontrak 2.2.0 (ADR-18) dan hanya diisi sumber simulasi. Label HRV ditulis RMSSD. Jendela Windows dan Linux dibuka potret 1080 x 1920, atau lebih kecil dengan rasio 9:16 bila area kerja monitor tidak cukup. **[lintas repo]** MoodIn-master ADR-18.
 - `README.md` ditata ulang (Fase B2): banner terang/gelap, kartu dua aplikasi, galeri desain awal era GEMASTIK, dan prinsip tampilan dengan ikon. Istilah diselaraskan dengan tahap Proposal Tugas Akhir (Pra-TA); "kontrak versi TA" menjadi "kontrak pesan v2".
 - `.gitignore` (Fase C1): pola folder data partisipan dan rekaman uji. **[lintas repo]** Pola yang sama ditambahkan di semua repo aktif (ADR-14 di MoodIn-master).

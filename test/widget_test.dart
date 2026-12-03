@@ -110,7 +110,8 @@ void main() {
     expect(find.text('Rileks'), findsOneWidget);
     expect(find.text('72 bpm'), findsOneWidget);
     expect(find.text('tidak tersedia'), findsOneWidget);
-    expect(find.text('Data simulasi'), findsOneWidget);
+    // Pita atas dan lencana sumber di kartu hasil sama-sama menandai simulasi.
+    expect(find.text('Data simulasi'), findsNWidgets(2));
     expect(find.textContaining('%'), findsNothing); // decision_margin tidak tampil sebagai persen
     expect(sumber.perintah(), ['start_session', 'show_result']);
   });
@@ -223,5 +224,95 @@ void main() {
     expect(find.text('belum tersedia'), findsNWidgets(2));
     expect(() => HasilInferensi.dariJson(pesan({'mood_id': 0, 'mood_label': 'Ceria', 'stress_probability': 1.2})),
         throwsA(isA<PesanTidakSah>()));
+  });
+  testWidgets('kartu hasil model nyata vs simulasi', (tester) async {
+    final (_, status) = await pasang(tester);
+    status.mulaiSesi();
+    status.terima(PesanMasuk(
+        Topik.hasil,
+        pesan({
+          'mood_id': 0,
+          'mood_label': 'Ceria',
+          'decision_margin': 0.7,
+          'valence': 0.5,
+          'arousal': 0.4,
+          'heart_rate_bpm': 80.0,
+          'physio_used': true,
+          'simulated': false,
+        })));
+    await tester.pump();
+    expect(find.text('Model nyata'), findsOneWidget);
+    expect(find.text('Data simulasi'), findsNothing);
+    expect(find.text('Ceria'), findsOneWidget);
+  });
+
+  testWidgets('gerbang mutu gagal: data belum cukup, ulangi lewat gestur', (tester) async {
+    final (sumber, status) = await pasang(tester);
+    status.mulaiSesi();
+    status.terima(PesanMasuk(
+        Topik.hasil,
+        jsonEncode({
+          'schema_version': '2.2.0',
+          'session_id': 's1',
+          'ts': 1,
+          'mood_id': 4,
+          'mood_label': 'Netral',
+          'decision_margin': 0.0,
+          'valence': 0.0,
+          'arousal': 0.0,
+          'physio_used': false,
+          'simulated': false,
+          'quality_passed': false,
+          'face_tracked_ratio': 0.42,
+          'pulse_snr_db': -6.0,
+        })));
+    await tester.pump();
+    expect(find.text('Data belum cukup, ulangi'), findsOneWidget);
+    expect(find.text('Netral'), findsNothing); // tidak ada tebakan kategori
+    expect(find.textContaining('42%'), findsOneWidget);
+    final p = posisiNormal(tester, find.text('Ulangi pemeriksaan'));
+    status.terima(gestur(1, 'pointer', p.dx, p.dy));
+    status.terima(gestur(2, 'select', p.dx, p.dy));
+    await tester.pump();
+    expect(status.layar, Layar.ukur);
+    expect(sumber.perintah(), ['start_session', 'show_result', 'start_session']);
+    status.terima(gestur(3, 'back'));
+    await tester.pump();
+    expect(status.layar, Layar.beranda);
+  });
+
+  testWidgets('status mikrofon: mendengarkan lalu kembali siap', (tester) async {
+    final (_, status) = await pasang(tester);
+    expect(find.text('Mikrofon tidak merekam'), findsOneWidget);
+    await tester.tap(find.text('Perintah suara'));
+    await tester.pump();
+    expect(status.mikrofon, StatusMikrofon.mendengarkan);
+    expect(find.text('Mendengarkan'), findsOneWidget);
+    status.terima(PesanMasuk(Topik.niatSuara, pesan({'intent': 'tidak_dikenal', 'score': 0, 'source': 'simulasi'})));
+    await tester.pump();
+    expect(find.text('Mikrofon tidak merekam'), findsOneWidget);
+    await tester.tap(find.text('Perintah suara'));
+    await tester.pump(StatusCermin.batasDengar + const Duration(seconds: 1));
+    expect(status.mikrofon, StatusMikrofon.siap); // tanpa jawaban layanan suara: kembali siap
+  });
+
+  testWidgets('kartu cuaca tampil selama fase ukur', (tester) async {
+    final (_, status) = await pasang(tester);
+    status.terima(PesanMasuk(
+        Topik.cuaca,
+        pesan({
+          'temperature_c': 29.0,
+          'humidity_pct': 70,
+          'weather_code': 1000,
+          'condition': 'Cerah',
+          'observed_at': 1,
+          'source': 'tomorrow.io',
+          'stale': true,
+        })));
+    status.mulaiSesi();
+    await tester.pump();
+    expect(find.text('Sedang mengukur'), findsOneWidget);
+    expect(find.text('Cerah'), findsOneWidget);
+    expect(find.text('data lama'), findsOneWidget);
   });
 }
