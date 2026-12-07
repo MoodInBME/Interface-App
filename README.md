@@ -22,7 +22,7 @@ Repositori ini menggantikan [Interface-Display](https://github.com/MoodInBME/Int
 </p>
 
 > [!NOTE]
-> **Status (1 Des 2026):** kerangka tampilan cermin sudah ada dan diuji di laptop dengan data simulasi. Belum diuji di Jetson; aplikasi pendamping Android belum dimulai.
+> **Status (7 Des 2026):** tampilan cermin dibangun `flutter build linux --release` (arm64) di Jetson pada 3 Des 2026 dan berjalan di layar potret 1080 x 1920 dengan data simulasi: beranda, ukur, hasil, latihan napas, cuaca, dan status mikrofon. Kartu hasil dari model nyata di Jetson belum teruji. Aplikasi pendamping Android belum dimulai.
 
 ## Dua aplikasi, satu basis kode
 
@@ -45,7 +45,7 @@ Keduanya dibangun dengan Flutter supaya tema, komponen, dan model pesan cukup di
 
 ## Menjalankan tampilan cermin
 
-Tampilan cermin membaca topik kontrak IPC 2.1.0 (inferensi, kualitas sinyal, gestur, suara, cuaca) dan mengirim `moodin/ui/command` serta `moodin/voice/request`. Lencana **Simulasi** tampil bila aplikasi berjalan tanpa broker atau bila pesan yang diterima bertanda simulasi.
+Tampilan cermin membaca topik kontrak IPC 2.1.0 (inferensi, kualitas sinyal, gestur, suara, cuaca), termasuk field opsional usulan 2.2.0 untuk gerbang mutu (ADR-18) dan mengirim `moodin/ui/command` serta `moodin/voice/request`. Lencana **Simulasi** tampil bila aplikasi berjalan tanpa broker atau bila pesan yang diterima bertanda simulasi.
 
 ```powershell
 flutter pub get
@@ -56,7 +56,7 @@ flutter run -d windows --dart-define=MOODIN_SIMULASI=true
 flutter run -d windows --dart-define=MOODIN_BROKER=localhost:1883
 ```
 
-Di Jetson, ganti `-d windows` dengan `-d linux`. Kredensial broker dibaca dari variabel lingkungan `MOODIN_MQTT_USER` dan `MOODIN_MQTT_PASS`.
+Di Jetson, bangun sekali dengan `flutter build linux --release`, lalu jalankan `./build/linux/arm64/release/bundle/moodin_cermin` (lihat [runbook Jetson](https://github.com/MoodInBME/Hardware-Connections/blob/main/docs/runbook-jetson.md) bagian 9). Kredensial broker dibaca dari variabel lingkungan `MOODIN_MQTT_USER` dan `MOODIN_MQTT_PASS`.
 
 | Masukan | Arti di layar |
 | --- | --- |
@@ -65,7 +65,7 @@ Di Jetson, ganti `-d windows` dengan `-d linux`. Kredensial broker dibaca dari v
 | `gesture/event` `back` | kembali ke beranda |
 | `voice/event` | `mulai_sesi`, `lihat_hasil`, `kembali`, `cuaca`, `latihan_napas` |
 | `signal/quality` | lencana sinyal; terputus bila tidak ada pesan lebih dari 5 detik |
-| `inference/result` | label suasana hati, detak jantung, HRV; `decision_margin` tidak ditampilkan |
+| `inference/result` | label suasana hati, detak jantung, HRV, lencana Model nyata atau Data simulasi; `quality_passed` false menampilkan "Data belum cukup, ulangi"; `decision_margin` tidak ditampilkan |
 
 Tidak ada layar foto atau pendaftaran wajah.
 
@@ -90,7 +90,7 @@ Tangkapan layar berikut berasal dari desain Figma era GEMASTIK dan menjadi titik
 
 ## Rencana
 
-1. **Uji kelayakan di Jetson** (Ubuntu 24.04, JetPack 7.2): _build_ Flutter untuk Linux, mode layar penuh, orientasi _portrait_, serta pemakaian CPU dan RAM saat model berjalan bersamaan. Bila ada kendala, hasil uji dibawa ke bimbingan sebelum layar dipindahkan.
+1. **Uji di Jetson**: _build_ Linux arm64 dan tampilan potret sudah berjalan (3 Des 2026). Yang tersisa: satu sesi lengkap dengan hasil dari model nyata, serta pemakaian CPU dan RAM saat Flutter dan layanan inferensi berjalan bersamaan.
 2. **Kerangka monorepo** (rencana, dapat berubah):
 
    ```text
@@ -104,7 +104,7 @@ Tangkapan layar berikut berasal dari desain Figma era GEMASTIK dan menjadi titik
    ```
 
 3. **Layar dari desain Figma.** Berkas Figma tidak dipublikasikan; hanya tangkapan layar terpilih yang ditampilkan di atas.
-4. **Klien kontrak pesan v2**, setelah kontrak ditetapkan di MoodIn-master.
+4. **Kontrak pesan**: klien sudah mengikuti kontrak 2.1.0; field tingkat stres dan gerbang mutu (2.2.0, ADR-18) menunggu keputusan.
 
 ## Prinsip tampilan
 
