@@ -115,7 +115,7 @@ Prinsip berikut dibawa dari Interface-Display dan tetap berlaku untuk desain bar
     <td width="33%" valign="top">
       <img src=".github/readme/ikon/ui-tanpa-basi.png" width="36" alt=""><br>
       <b>Tanpa angka basi</b><br>
-      Tidak menampilkan angka lama atau hasil dari jendela pengukuran yang belum penuh; tampilkan indikator kemajuan.
+      Tidak menampilkan angka lama atau hasil dari window pengukuran yang belum penuh; tampilkan indikator kemajuan.
     </td>
     <td width="33%" valign="top">
       <img src=".github/readme/ikon/ui-demo.png" width="36" alt=""><br>

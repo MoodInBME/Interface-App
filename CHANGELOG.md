@@ -19,6 +19,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Diubah
 
+- `.gitattributes`: `* text=auto eol=lf`, skrip Windows `eol=crlf`, gambar dan ikon biner. README memakai istilah window.
 - `README.md`: status 7 Desember (build Linux arm64 dan tampilan potret di Jetson berjalan dengan data simulasi), cara menjalankan di Jetson, gerbang mutu dan lencana sumber di tabel masukan. **[lintas repo]** Hardware-Connections runbook Jetson bagian 9 dan 14.
 - Halaman uji pendahuluan: lencana sumber "Model nyata" atau "Data simulasi" di kartu hasil; gerbang mutu (usulan kontrak 2.2.0) menampilkan "Data belum cukup, ulangi" tanpa kategori bila `quality_passed` false; status mikrofon di beranda (audio tidak pernah sampai ke UI); kartu cuaca juga tampil selama fase ukur. Uji widget untuk navigasi gestur, status mikrofon, cuaca, dan kartu hasil model nyata. **[lintas repo]** Software-Architecture `layanan/inferensi.py`; MoodIn-master ADR-18.
 - Tampilan cermin untuk 32 inci dari 0,5 sampai 1 m: skala huruf `SkalaHuruf` di `lib/ui/tema.dart` (teks minimal 36 px), target pilih minimal 96 px, kursor 72 px. Kartu hasil gelap beraksen warna mood menggantikan kartu pastel (ISU-128) dan memuat suasana hati, tingkat stres, dan keyakinan stres; field stres mengikuti usulan kontrak 2.2.0 (ADR-18) dan hanya diisi sumber simulasi. Label HRV ditulis RMSSD. Jendela Windows dan Linux dibuka potret 1080 x 1920, atau lebih kecil dengan rasio 9:16 bila area kerja monitor tidak cukup. **[lintas repo]** MoodIn-master ADR-18.
