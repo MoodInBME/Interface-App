@@ -57,7 +57,7 @@ Future<void> _muatHuruf(String keluarga, List<String> berkas) async {
 void main() {
   final folder = Platform.environment['MOODIN_TANGKAPAN'];
 
-  testWidgets('tangkapan layar beranda, ukur, hasil, napas', (tester) async {
+  testWidgets('tangkapan layar standby, beranda, ukur, SAM, hasil, tren, pengaturan, napas', (tester) async {
     final win = Platform.environment['WINDIR'] ?? r'C:\Windows';
     final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '';
     await tester.runAsync(() async {
@@ -99,6 +99,8 @@ void main() {
           'source': 'simulasi',
           'stale': false,
         })));
+    await simpan('00_standby');
+    status.bangun();
     await simpan('01_beranda');
 
     status.mulaiSesi();
@@ -121,6 +123,10 @@ void main() {
           'stress_label': 'Normal',
           'stress_probability': 0.72,
         }, versi: '2.2.0')));
+    await simpan('03a_sam_valence');
+    status.pilihSam(7);
+    await simpan('03b_sam_arousal');
+    status.pilihSam(3);
     status.terima(PesanMasuk(
         Topik.gestur, _pesan({'seq': 1, 'gesture': 'pointer', 'x': 0.5, 'y': 0.78, 'score': 0.9})));
     await simpan('03_hasil');
@@ -128,6 +134,10 @@ void main() {
     status.bukaNapas();
     await tester.pump(const Duration(seconds: 3));
     await simpan('04_napas');
+    status.buka(Layar.tren);
+    await simpan('09_tren_30_hari');
+    status.buka(Layar.pengaturan);
+    await simpan('10_pengaturan');
 
     // Varian: hasil dari kontrak 2.1.0 tanpa field stres, dan layar ukur dengan sinyal buruk.
     status.kembali();
@@ -147,6 +157,7 @@ void main() {
           'physio_used': true,
           'simulated': true,
         })));
+    status.lewatiSam();
     await simpan('06_hasil_tanpa_stres');
 
     // Sesi 16: gerbang mutu gagal (usulan 2.2.0) dan hasil model nyata, dari sumber bukan
@@ -186,7 +197,9 @@ void main() {
           'face_tracked_ratio': 0.97,
           'pulse_snr_db': 4.2,
         }, versi: '2.2.0')));
+    nyata.pilihSam(6);
+    nyata.pilihSam(4);
     await simpan('08_hasil_model_nyata');
-    expect(keluar.listSync().whereType<File>().where((f) => f.path.endsWith('.png')).length, greaterThanOrEqualTo(8));
+    expect(keluar.listSync().whereType<File>().where((f) => f.path.endsWith('.png')).length, greaterThanOrEqualTo(12));
   }, skip: folder == null);
 }

@@ -1,4 +1,5 @@
-// Layar cermin: beranda, ukur, hasil, napas, ditambah lencana status dan kursor gestur.
+// Layar cermin: standby, beranda, ukur, SAM, hasil, tren 30 hari, pengaturan, dan napas,
+// ditambah lencana status dan kursor gestur.
 // Tata letak mengikuti Spesifikasi UI MoodIn v1 bagian 5 pada kanvas 1080 x 1920 yang
 // diskalakan ke layar. Tidak ada layar foto, pendaftaran wajah, atau pratinjau kamera
 // (ISU-055, ADR-14): pengguna sudah melihat pantulannya sendiri di cermin.
@@ -8,13 +9,15 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../data/riwayat.dart';
 import '../kontrak/kontrak.dart';
 import '../status/status_cermin.dart';
 import 'tema.dart';
 
-/// Lama fase ukur yang ditampilkan sebagai hitung mundur. Mengikuti fase_ukur di config
-/// Software-Architecture (60 s); belum dikirim lewat kontrak, jadi diset saat build.
-const durasiUkurS = int.fromEnvironment('MOODIN_DURASI_UKUR_S', defaultValue: 60);
+/// Lama fase ukur yang ditampilkan sebagai hitung mundur dan progress. Mengikuti fase_ukur
+/// di config Software-Architecture (120 s, window HRV keputusan bimbingan 8 Des); belum
+/// dikirim lewat kontrak, jadi diset saat build.
+const durasiUkurS = int.fromEnvironment('MOODIN_DURASI_UKUR_S', defaultValue: AturanCheckin.faseUkurS);
 
 const kunciKanvas = ValueKey('kanvas_cermin');
 
@@ -50,6 +53,7 @@ class LayarCermin extends StatefulWidget {
 class _LayarCerminState extends State<LayarCermin> {
   final _akar = GlobalKey();
   final Map<String, GlobalKey> _kunci = {};
+  late final Timer _detakDiam;
 
   StatusCermin get s => widget.status;
 
@@ -57,6 +61,13 @@ class _LayarCerminState extends State<LayarCermin> {
   void initState() {
     super.initState();
     s.cariTarget = _cariTarget;
+    _detakDiam = Timer.periodic(const Duration(seconds: 1), (_) => s.cekDiam());
+  }
+
+  @override
+  void dispose() {
+    _detakDiam.cancel();
+    super.dispose();
   }
 
   /// Posisi kursor [0, 1] pada kanvas ke tombol di bawahnya, lewat kotak render tiap tombol.
@@ -76,7 +87,8 @@ class _LayarCerminState extends State<LayarCermin> {
     return null;
   }
 
-  Widget _tombol(String id, String label, VoidCallback aksi, {bool utama = false, IconData? ikon}) {
+  Widget _tombol(String id, String label, VoidCallback aksi,
+      {bool utama = false, IconData? ikon, double lebar = 720}) {
     final kunci = _kunci.putIfAbsent(id, GlobalKey.new);
     s.target[id] = aksi;
     final isi = Row(
@@ -96,7 +108,7 @@ class _LayarCerminState extends State<LayarCermin> {
       key: kunci,
       padding: const EdgeInsets.symmetric(vertical: Jarak.xs),
       child: SizedBox(
-        width: 720,
+        width: lebar,
         child: utama
             ? FilledButton(
                 onPressed: aksi,
@@ -133,9 +145,13 @@ class _LayarCerminState extends State<LayarCermin> {
       builder: (context, _) {
         s.target.clear();
         final isi = switch (s.layar) {
+          Layar.standby => _standby(context),
           Layar.beranda => _beranda(context),
           Layar.ukur => _ukur(context),
+          Layar.sam => _sam(context),
           Layar.hasil => _hasil(context),
+          Layar.tren => _tren(context),
+          Layar.pengaturan => _pengaturan(context),
           Layar.napas => _napas(context),
         };
         return Scaffold(
@@ -198,25 +214,47 @@ class _LayarCerminState extends State<LayarCermin> {
     return _Lencana(teks, warna, besar: besar);
   }
 
+  /// Standby: jam besar dan cuaca. Tangan di depan kamera, sentuhan, atau suara membangunkan.
+  Widget _standby(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = s.cuaca;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: s.bangun,
+      child: Column(
+        children: [
+          const SizedBox(height: Jarak.xxl * 3),
+          _Jam(status: s),
+          const SizedBox(height: Jarak.xxl),
+          if (c != null) _KartuCuaca(cuaca: c, sorot: false),
+          const Spacer(),
+          Text('Angkat tangan atau sentuh layar untuk mulai.',
+              style: t.bodyLarge!.copyWith(color: Warna.teksRedup), textAlign: TextAlign.center),
+          const SizedBox(height: Jarak.xxl),
+        ],
+      ),
+    );
+  }
+
   Widget _beranda(BuildContext context) {
     final t = Theme.of(context).textTheme;
     final c = s.cuaca;
     return Column(
       children: [
-        const SizedBox(height: Jarak.xxl),
-        _Jam(status: s),
-        const SizedBox(height: Jarak.xxl),
+        // Jam besar ada di standby; beranda memberi ruang untuk lima tombol bertarget 96 px.
+        const SizedBox(height: Jarak.xl),
         Text('Selamat datang', style: t.headlineMedium, textAlign: TextAlign.center),
         const Spacer(),
         _tombol('mulai', 'Mulai pemeriksaan', s.mulaiSesi, utama: true),
+        _tombol('tren', 'Tren 30 hari', () => s.buka(Layar.tren)),
         _tombol('napas', 'Latihan napas', s.bukaNapas),
         _tombol('suara', 'Perintah suara', s.dengar, ikon: Icons.mic_none),
+        _tombol('pengaturan', 'Pengaturan', () => s.buka(Layar.pengaturan)),
         _StatusMikrofon(status: s.mikrofon),
-        const SizedBox(height: Jarak.m),
-        Text('Arahkan telunjuk ke tombol, lalu cubit untuk memilih.',
-            style: t.bodyMedium, textAlign: TextAlign.center),
-        const SizedBox(height: Jarak.xl),
-        if (c != null) _KartuCuaca(suhu: c.suhuC, kondisi: c.kondisi, basi: c.basi, sorot: s.sorotCuaca),
+        const SizedBox(height: Jarak.s),
+        Text('Tunjuk tombol, lalu cubit untuk memilih.', style: t.bodyMedium, textAlign: TextAlign.center),
+        const SizedBox(height: Jarak.l),
+        if (c != null) _KartuCuaca(cuaca: c, sorot: s.sorotCuaca),
       ],
     );
   }
@@ -234,6 +272,8 @@ class _LayarCerminState extends State<LayarCermin> {
         Text('Sedang mengukur', style: t.headlineLarge, textAlign: TextAlign.center),
         const SizedBox(height: Jarak.xl),
         _HitungMundur(status: s),
+        const SizedBox(height: Jarak.l),
+        _ProgressUkur(status: s),
         const SizedBox(height: Jarak.xl),
         Text(pesan, style: t.bodyLarge, textAlign: TextAlign.center),
         const SizedBox(height: Jarak.xl),
@@ -244,8 +284,41 @@ class _LayarCerminState extends State<LayarCermin> {
         // cuaca tidak memengaruhi pengukuran karena prosesnya terpisah (ADR-17).
         if (s.cuaca != null) ...[
           const SizedBox(height: Jarak.xl),
-          _KartuCuaca(suhu: s.cuaca!.suhuC, kondisi: s.cuaca!.kondisi, basi: s.cuaca!.basi, sorot: false),
+          _KartuCuaca(cuaca: s.cuaca!, sorot: false),
         ],
+      ],
+    );
+  }
+
+  /// SAM lewat gestur atau sentuhan: valence lalu arousal, skala 1..9 (Bradley dan Lang).
+  Widget _sam(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final valence = s.samValence == null;
+    final (judul, kiri, kanan) = valence
+        ? ('Valence', 'tidak menyenangkan', 'menyenangkan')
+        : ('Arousal', 'tenang', 'bersemangat');
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text('Bagaimana perasaan Anda?', style: t.headlineLarge, textAlign: TextAlign.center),
+        const SizedBox(height: Jarak.m),
+        Text(judul, style: t.headlineMedium!.copyWith(color: Warna.akuisisi)),
+        const SizedBox(height: Jarak.s),
+        Text('1 = $kiri, 9 = $kanan', style: t.bodyLarge, textAlign: TextAlign.center),
+        const SizedBox(height: Jarak.xl),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: Jarak.m,
+          children: [
+            for (var n = 1; n <= 9; n++)
+              _tombol('sam_${valence ? 'v' : 'a'}_$n', '$n', () => s.pilihSam(n),
+                  utama: n == 5, lebar: 280),
+          ],
+        ),
+        const SizedBox(height: Jarak.xl),
+        Text(valence ? 'Langkah 1 dari 2' : 'Langkah 2 dari 2', style: t.bodyMedium),
+        const SizedBox(height: Jarak.l),
+        _tombol('lewati_sam', 'Lewati', s.lewatiSam),
       ],
     );
   }
@@ -263,7 +336,7 @@ class _LayarCerminState extends State<LayarCermin> {
       return Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          _LencanaSumber(simulasi: h.simulated),
+          _LencanaSumber(sumber: s.sumberHasil!),
           const SizedBox(height: Jarak.l),
           Text('Data belum cukup, ulangi', style: t.headlineLarge, textAlign: TextAlign.center),
           const SizedBox(height: Jarak.m),
@@ -278,26 +351,130 @@ class _LayarCerminState extends State<LayarCermin> {
         ],
       );
     }
+    // Isi bisa digulir dan tombol tetap di bawah, agar baris SAM dan keyakinan tidak
+    // mendorong tombol keluar layar.
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        _LencanaSumber(simulasi: h.simulated),
-        const SizedBox(height: Jarak.m),
-        _KartuHasil(hasil: h),
-        const SizedBox(height: Jarak.xl),
-        Row(
-          children: [
-            Expanded(child: _Angka(label: 'Detak jantung', nilai: angka(h.heartRateBpm, 'bpm'))),
-            const SizedBox(width: Jarak.m),
-            // hrv_ms di kontrak adalah RMSSD; nama fitur ditulis apa adanya.
-            Expanded(child: _Angka(label: 'RMSSD', nilai: angka(h.hrvMs, 'ms'))),
-          ],
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                const SizedBox(height: Jarak.l),
+                _LencanaSumber(sumber: s.sumberHasil!),
+                const SizedBox(height: Jarak.m),
+                _KartuHasil(hasil: h, samValence: s.samValence, samArousal: s.samArousal),
+                const SizedBox(height: Jarak.xl),
+                Row(
+                  children: [
+                    Expanded(child: _Angka(label: 'Detak jantung', nilai: angka(h.heartRateBpm, 'bpm'))),
+                    const SizedBox(width: Jarak.m),
+                    // hrv_ms di kontrak adalah RMSSD; nama fitur ditulis apa adanya.
+                    Expanded(child: _Angka(label: 'RMSSD', nilai: angka(h.hrvMs, 'ms'))),
+                  ],
+                ),
+                const SizedBox(height: Jarak.l),
+                Text('Hasil ini bukan diagnosis medis.', style: t.bodyMedium, textAlign: TextAlign.center),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: Jarak.xl),
-        Text('Hasil ini bukan diagnosis medis.', style: t.bodyMedium, textAlign: TextAlign.center),
-        const SizedBox(height: Jarak.xl),
+        const SizedBox(height: Jarak.m),
         _tombol('kembali', 'Kembali', s.kembali, utama: true),
         _tombol('napas_hasil', 'Latihan napas', s.bukaNapas),
+      ],
+    );
+  }
+
+  /// Tren 30 hari dari riwayat check-in di perangkat: satu titik per hari berwarna mood.
+  Widget _tren(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final kini = s.sekarang();
+    final catatan = s.riwayat.dalamHari(kini);
+    final valid = s.riwayat.jumlahValid(kini);
+    final perHari = <int, CatatanCheckin>{};
+    final awal = DateTime(kini.year, kini.month, kini.day).subtract(const Duration(days: AturanCheckin.durasiHari - 1));
+    for (final c in catatan) {
+      final h = DateTime(c.waktu.year, c.waktu.month, c.waktu.day).difference(awal).inDays;
+      perHari[h] = c;
+    }
+    return Column(
+      children: [
+        const SizedBox(height: Jarak.xl),
+        Text('Tren 30 hari', style: t.headlineLarge, textAlign: TextAlign.center),
+        const SizedBox(height: Jarak.m),
+        Text('Check-in valid $valid dari minimal ${AturanCheckin.minimalValid}',
+            style: t.bodyLarge, textAlign: TextAlign.center),
+        const SizedBox(height: Jarak.xl),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < AturanCheckin.durasiHari; i++)
+              Container(
+                width: 24,
+                height: 64,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  color: perHari[i]?.moodId == null ? Warna.permukaan : Warna.mood[perHari[i]!.moodId],
+                  border: Border.all(color: Warna.garis, width: 2),
+                  borderRadius: BorderRadius.circular(Radius.blok),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: Jarak.s),
+        Text('kiri: 30 hari lalu, kanan: hari ini', style: t.bodyMedium),
+        const SizedBox(height: Jarak.xl),
+        if (catatan.isEmpty)
+          Text('Belum ada check-in.', style: t.bodyLarge)
+        else
+          for (final c in catatan.reversed.take(6)) _BarisRiwayat(catatan: c),
+        const Spacer(),
+        _tombol('kembali_tren', 'Kembali', s.kembali, utama: true),
+      ],
+    );
+  }
+
+  Widget _pengaturan(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = s.cuaca;
+    final cuaca = c == null ? 'belum ada data' : (c.simulasi ? 'simulasi' : 'nyata (tomorrow.io)');
+    final hariPanas = AturanCheckin.hariPanas.join(', ');
+    Widget baris(String label, String nilai) => Padding(
+          padding: const EdgeInsets.only(top: Jarak.m),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 380, child: Text(label, style: t.bodyMedium)),
+              Expanded(child: Text(nilai, style: t.bodyLarge)),
+            ],
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: Jarak.xl),
+        Text('Pengaturan', style: t.headlineLarge, textAlign: TextAlign.center),
+        const SizedBox(height: Jarak.l),
+        // Bisa digulir agar teks panjang (atau huruf besar) tidak memotong tombol Kembali.
+        Expanded(
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                baris('Fase ukur', '$durasiUkurS detik, tetap diam'),
+                baris('Check-in', '${AturanCheckin.durasiHari} hari, minimal ${AturanCheckin.minimalValid} check-in valid'),
+                baris('PANAS', 'lima kali, hari ke-$hariPanas'),
+                baris('Check-in valid', 'gerbang mutu lulus dan SAM terisi'),
+                baris('Broker', s.brokerTersambung ? 'tersambung' : 'terputus'),
+                baris('Cuaca', cuaca),
+                baris('Riwayat', s.riwayat.berkas == null ? 'di memori saja' : 'berkas lokal'),
+                baris('Citra wajah', 'tidak disimpan'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: Jarak.l),
+        Center(child: _tombol('kembali_pengaturan', 'Kembali', s.kembali, utama: true)),
       ],
     );
   }
@@ -329,14 +506,45 @@ String _alasanGerbang(HasilInferensi h) {
   return [...bagian, 'Hadap ke cermin, jangan bergerak, lalu ulangi.'].join(' ');
 }
 
-/// Asal hasil di kartu: model nyata di perangkat, atau data simulasi.
+/// Asal hasil di kartu: model nyata di perangkat, data belum cukup, atau data simulasi.
 class _LencanaSumber extends StatelessWidget {
-  const _LencanaSumber({required this.simulasi});
-  final bool simulasi;
+  const _LencanaSumber({required this.sumber});
+  final SumberHasil sumber;
 
   @override
   Widget build(BuildContext context) {
-    return simulasi ? const _LencanaSimulasi() : const _Lencana('Model nyata', Warna.akuisisi);
+    return switch (sumber) {
+      SumberHasil.simulasi => const _LencanaSimulasi(),
+      SumberHasil.dataBelumCukup => const _Lencana('Data belum cukup', Warna.sinyalSedang),
+      SumberHasil.modelNyata => const _Lencana('Model nyata', Warna.akuisisi),
+    };
+  }
+}
+
+class _BarisRiwayat extends StatelessWidget {
+  const _BarisRiwayat({required this.catatan});
+  final CatatanCheckin catatan;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final c = catatan;
+    String dua(int v) => v.toString().padLeft(2, '0');
+    final tanggal = '${c.waktu.day} ${_namaBulan[c.waktu.month - 1]} ${dua(c.waktu.hour)}.${dua(c.waktu.minute)}';
+    final isi = !c.dataCukup
+        ? 'data belum cukup'
+        : [c.moodLabel ?? '-', if (c.stressLabel != null) c.stressLabel!].join(', ');
+    final sam = c.samValence == null ? 'SAM dilewati' : 'SAM ${c.samValence}/${c.samArousal}';
+    return Padding(
+      padding: const EdgeInsets.only(top: Jarak.s),
+      child: Row(
+        children: [
+          SizedBox(width: 330, child: Text(tanggal, style: t.bodyMedium)),
+          Expanded(child: Text(isi, style: t.bodyLarge)),
+          Text(c.simulasi ? 'simulasi' : sam, style: t.bodyMedium),
+        ],
+      ),
+    );
   }
 }
 
@@ -399,15 +607,14 @@ class _LencanaSimulasi extends StatelessWidget {
 }
 
 class _KartuCuaca extends StatelessWidget {
-  const _KartuCuaca({required this.suhu, required this.kondisi, required this.basi, required this.sorot});
-  final double? suhu;
-  final String kondisi;
-  final bool basi;
+  const _KartuCuaca({required this.cuaca, required this.sorot});
+  final Cuaca cuaca;
   final bool sorot;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final suhu = cuaca.suhuC;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(Jarak.l),
@@ -419,18 +626,20 @@ class _KartuCuaca extends StatelessWidget {
       child: Row(
         children: [
           if (suhu != null) ...[
-            Text('${suhu!.toStringAsFixed(0)}°C', style: t.headlineLarge),
+            Text('${suhu.toStringAsFixed(0)}°C', style: t.headlineLarge),
             const SizedBox(width: Jarak.l),
           ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(kondisi, style: t.bodyLarge),
-                if (basi) Text('data lama', style: t.bodyMedium),
+                Text(cuaca.kondisi, style: t.bodyLarge),
+                if (cuaca.basi) Text('data lama', style: t.bodyMedium),
               ],
             ),
           ),
+          // Penanda simulasi hanya di kartu cuaca, bukan lencana global (lihat StatusCermin.simulasi).
+          if (cuaca.simulasi) const _Lencana('cuaca simulasi', Warna.simulasiLatar),
         ],
       ),
     );
@@ -440,8 +649,14 @@ class _KartuCuaca extends StatelessWidget {
 /// Kartu hasil Gambar 3.1: suasana hati, tingkat stres, dan keyakinan. Permukaan gelap
 /// dengan strip dan garis tepi berwarna mood (ISU-128).
 class _KartuHasil extends StatelessWidget {
-  const _KartuHasil({required this.hasil});
+  const _KartuHasil({required this.hasil, this.samValence, this.samArousal});
   final HasilInferensi hasil;
+  final int? samValence;
+  final int? samArousal;
+
+  /// decision_margin bukan peluang (kontrak 3.3), jadi hanya ditampilkan sebagai tingkat.
+  static String tingkatKeyakinanMood(double margin) =>
+      margin >= 0.5 ? 'tinggi' : (margin >= 0.2 ? 'sedang' : 'rendah');
 
   @override
   Widget build(BuildContext context) {
@@ -481,8 +696,11 @@ class _KartuHasil extends StatelessWidget {
                   children: [
                     Text('Suasana hati', style: t.bodyMedium),
                     Text(h.moodLabel, style: t.displayLarge!.copyWith(color: aksen)),
+                    baris('Keyakinan mood', tingkatKeyakinanMood(h.decisionMargin)),
                     baris('Tingkat stres', h.stressLabel ?? 'belum tersedia'),
                     baris('Keyakinan stres', p == null ? 'belum tersedia' : '${(p * 100).round()}%'),
+                    if (samValence != null && samArousal != null)
+                      baris('Laporan diri SAM', 'valence $samValence, arousal $samArousal', gaya: t.bodyLarge),
                   ],
                 ),
               ),
@@ -571,7 +789,8 @@ class _JamState extends State<_Jam> with _Detak {
     String dua(int v) => v.toString().padLeft(2, '0');
     return Column(
       children: [
-        Text('${dua(w.hour)}.${dua(w.minute)}', style: t.displayLarge),
+        Text('${dua(w.hour)}.${dua(w.minute)}',
+            style: t.displayLarge!.copyWith(fontSize: SkalaHuruf.angkaBesar)),
         Text('${_namaHari[w.weekday - 1]}, ${w.day} ${_namaBulan[w.month - 1]} ${w.year}',
             style: t.headlineMedium!.copyWith(color: Warna.teksRedup)),
       ],
@@ -599,6 +818,36 @@ class _HitungMundurState extends State<_HitungMundur> with _Detak {
           .textTheme
           .displayLarge!
           .copyWith(fontSize: sisa > 0 ? SkalaHuruf.angkaBesar : SkalaHuruf.judul),
+    );
+  }
+}
+
+/// Progress fase ukur 0..1 dari waktu mulai dan durasiUkurS.
+class _ProgressUkur extends StatefulWidget {
+  const _ProgressUkur({required this.status});
+  final StatusCermin status;
+
+  @override
+  State<_ProgressUkur> createState() => _ProgressUkurState();
+}
+
+class _ProgressUkurState extends State<_ProgressUkur> with _Detak {
+  @override
+  Widget build(BuildContext context) {
+    final mulai = widget.status.mulaiUkurPada ?? widget.status.sekarang();
+    final lewat = widget.status.sekarang().difference(mulai).inMilliseconds / 1000.0;
+    final f = (lewat / durasiUkurS).clamp(0.0, 1.0);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(Radius.blok),
+      child: SizedBox(
+        width: 720,
+        height: 24,
+        child: LinearProgressIndicator(
+          value: f,
+          backgroundColor: Warna.garis,
+          valueColor: const AlwaysStoppedAnimation(Warna.pengukuran),
+        ),
+      ),
     );
   }
 }

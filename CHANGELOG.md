@@ -6,8 +6,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ## [Unreleased]
 
+### Diperbaiki
+
+- Sesi 19: lencana global "Data simulasi" tidak lagi dipicu pesan cuaca atau suara simulasi. Satu pesan cuaca simulasi yang di-retain broker dulu menandai seluruh layar sebagai simulasi, termasuk hasil dari model nyata (log Jetson 7 Des, J8). Sekarang lencana global hanya untuk sumber simulasi di aplikasi atau hasil bertanda `simulated`; cuaca simulasi ditandai di kartunya.
+
 ### Ditambahkan
 
+- Sesi 19: layar standby (jam besar, cuaca; tangan, sentuhan, atau suara membangunkan dan mengirim `wake`), SAM lewat gestur sesudah hasil yang lolos gerbang mutu, tren 30 hari (titik per hari berwarna mood, jumlah check-in valid dari minimal 15), pengaturan (fase ukur 120 detik, check-in 30 hari, PANAS lima kali, status broker dan cuaca), progress fase ukur, keyakinan mood bertingkat dari `decision_margin`, lencana hasil tiga keadaan, riwayat check-in `lib/data/riwayat.dart` (memori, atau berkas lokal lewat `MOODIN_RIWAYAT`), kembali ke standby setelah 90 detik diam. **[lintas repo]** Software-Architecture layanan suara membaca `wake`; MoodIn-master kontrak perintah `wake`.
 - Token desain Spesifikasi UI MoodIn v1 di `lib/ui/tema.dart` (warna cermin, status, mood; skala huruf 28 sampai 96 px; jarak dan radius) dan tata letak layar beranda, ukur, hasil, napas pada kanvas 1080 x 1920: jam dan tanggal, kartu cuaca, hitung mundur fase ukur, lencana sinyal besar, kartu mood berwarna, lingkaran napas tanpa kedip. Lencana simulasi kini berlatar terisi. `test/tangkapan_test.dart` membuat tangkapan layar mode simulasi.
 - Kerangka tampilan cermin Flutter (`lib/`, `test/`, `pubspec.yaml`): layar beranda, ukur, hasil, dan latihan napas; lencana simulasi, broker, dan kualitas sinyal; kursor gestur; sumber MQTT dan simulator di dalam aplikasi. Membaca kontrak IPC 2.1.0. **[lintas repo]** ADR-17 dan kontrak 2.1.0 di MoodIn-master; layanan gestur, suara, dan cuaca di Software-Architecture.
 - `README.md` berisi tujuan, rencana milestone M3, dan prinsip tampilan.

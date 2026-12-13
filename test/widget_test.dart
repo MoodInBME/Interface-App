@@ -44,7 +44,8 @@ PesanMasuk gestur(int seq, String jenis, [double? x, double? y, String sesi = 'g
 Future<(SumberUji, StatusCermin)> pasang(WidgetTester tester) async {
   await tester.binding.setSurfaceSize(const Size(800, 1280));
   final sumber = SumberUji();
-  final status = StatusCermin(sumber)..mulaiDengar();
+  // Uji lama dimulai dari beranda dan langsung ke hasil; standby dan SAM diuji terpisah.
+  final status = StatusCermin(sumber, layarAwal: Layar.beranda, tanyaSam: false)..mulaiDengar();
   await tester.pumpWidget(AplikasiCermin(status: status));
   return (sumber, status);
 }
@@ -160,7 +161,7 @@ void main() {
   testWidgets('simulasi dalam aplikasi menghasilkan hasil bertanda simulasi', (tester) async {
     await tester.binding.setSurfaceSize(const Size(800, 1280));
     final sumber = SumberSimulasi(jedaHasil: const Duration(seconds: 2));
-    final status = StatusCermin(sumber)..mulaiDengar();
+    final status = StatusCermin(sumber, layarAwal: Layar.beranda, tanyaSam: false)..mulaiDengar();
     await tester.pumpWidget(AplikasiCermin(status: status));
     await sumber.mulai();
     await tester.pump();
@@ -314,5 +315,115 @@ void main() {
     expect(find.text('Sedang mengukur'), findsOneWidget);
     expect(find.text('Cerah'), findsOneWidget);
     expect(find.text('data lama'), findsOneWidget);
+  });
+
+  testWidgets('standby: tangan pertama membangunkan dan mengirim wake, bukan memilih', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1280));
+    final sumber = SumberUji();
+    final status = StatusCermin(sumber)..mulaiDengar();
+    await tester.pumpWidget(AplikasiCermin(status: status));
+    expect(status.layar, Layar.standby);
+    expect(find.textContaining('sentuh layar'), findsOneWidget);
+    expect(find.text('Mulai pemeriksaan'), findsNothing);
+    status.terima(gestur(0, 'select', 0.5, 0.5));
+    await tester.pump();
+    expect(status.layar, Layar.beranda);
+    expect(sumber.perintah(), ['wake']);
+  });
+
+  testWidgets('kembali ke standby setelah diam 90 detik, tidak saat mengukur', (tester) async {
+    var sekarang = DateTime(2026, 12, 13, 10);
+    await tester.binding.setSurfaceSize(const Size(800, 1280));
+    final status = StatusCermin(SumberUji(), jam: () => sekarang, layarAwal: Layar.beranda)..mulaiDengar();
+    await tester.pumpWidget(AplikasiCermin(status: status));
+    sekarang = sekarang.add(const Duration(seconds: 91));
+    status.cekDiam();
+    expect(status.layar, Layar.standby);
+    status.bangun();
+    status.mulaiSesi();
+    sekarang = sekarang.add(const Duration(seconds: 200));
+    status.cekDiam();
+    expect(status.layar, Layar.ukur);
+  });
+
+  testWidgets('cuaca simulasi retained tidak menandai hasil model nyata sebagai simulasi', (tester) async {
+    final (_, status) = await pasang(tester);
+    status.terima(PesanMasuk(
+        Topik.cuaca,
+        pesan({
+          'temperature_c': 30.0,
+          'humidity_pct': 70,
+          'weather_code': 1000,
+          'condition': 'Cerah',
+          'observed_at': 1,
+          'source': 'simulasi',
+          'stale': false,
+        })));
+    await tester.pump();
+    expect(status.simulasi, isFalse);
+    expect(find.text('Data simulasi'), findsNothing);
+    expect(find.text('cuaca simulasi'), findsOneWidget);
+    status.terima(const PesanMasuk(Topik.cuaca, ''));
+    await tester.pump();
+    expect(status.cuaca, isNull);
+    expect(status.pesanDitolak, 0);
+  });
+
+  testWidgets('SAM lewat gestur lalu hasil, check-in dicatat valid', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(800, 1280));
+    final sumber = SumberUji();
+    final status = StatusCermin(sumber, layarAwal: Layar.beranda)..mulaiDengar();
+    await tester.pumpWidget(AplikasiCermin(status: status));
+    status.mulaiSesi();
+    status.terima(PesanMasuk(
+        Topik.hasil,
+        pesan({
+          'mood_id': 3,
+          'mood_label': 'Rileks',
+          'decision_margin': 0.6,
+          'valence': 0.4,
+          'arousal': -0.3,
+          'heart_rate_bpm': 70.0,
+          'physio_used': true,
+          'simulated': false,
+        })));
+    await tester.pump();
+    expect(status.layar, Layar.sam);
+    expect(find.text('Valence'), findsOneWidget);
+    var p = posisiNormal(tester, find.text('7'));
+    status.terima(gestur(1, 'pointer', p.dx, p.dy));
+    status.terima(gestur(2, 'select', p.dx, p.dy));
+    await tester.pump();
+    expect(find.text('Arousal'), findsOneWidget);
+    p = posisiNormal(tester, find.text('3'));
+    status.terima(gestur(3, 'select', p.dx, p.dy));
+    await tester.pump();
+    expect(status.layar, Layar.hasil);
+    expect(find.text('Model nyata'), findsOneWidget);
+    expect(find.text('valence 7, arousal 3'), findsOneWidget);
+    expect(find.text('tinggi'), findsOneWidget); // keyakinan mood dari decision_margin 0,6
+    expect(status.riwayat.catatan.single.valid, isTrue);
+    status.kembali();
+    status.buka(Layar.tren);
+    await tester.pump();
+    expect(find.text('Check-in valid 1 dari minimal 15'), findsOneWidget);
+    status.kembali();
+    status.buka(Layar.pengaturan);
+    await tester.pump();
+    expect(find.text('30 hari, minimal 15 check-in valid'), findsOneWidget);
+    expect(find.text('lima kali, hari ke-1, 8, 15, 22, 30'), findsOneWidget);
+  });
+
+  testWidgets('progress fase ukur 120 detik', (tester) async {
+    var sekarang = DateTime(2026, 12, 13, 10);
+    await tester.binding.setSurfaceSize(const Size(800, 1280));
+    final status = StatusCermin(SumberUji(), jam: () => sekarang, layarAwal: Layar.beranda)..mulaiDengar();
+    await tester.pumpWidget(AplikasiCermin(status: status));
+    status.mulaiSesi();
+    sekarang = sekarang.add(const Duration(seconds: 60));
+    await tester.pump(const Duration(seconds: 1));
+    final bar = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
+    expect(bar.value, closeTo(0.5, 0.01));
+    expect(find.text('60'), findsOneWidget);
   });
 }

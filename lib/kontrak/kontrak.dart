@@ -68,6 +68,7 @@ class HasilInferensi {
     required this.physioUsed,
     required this.simulated,
     required this.ts,
+    this.decisionMargin = 0,
     this.stressLevel,
     this.stressLabel,
     this.stressProbability,
@@ -91,6 +92,7 @@ class HasilInferensi {
       physioUsed: d['physio_used'] == true,
       simulated: d['simulated'] == true,
       ts: d['ts']! as int,
+      decisionMargin: _angka(d['decision_margin']) ?? 0,
       stressLevel: _tingkatStres(d['stress_level']),
       stressLabel: d['stress_label'] is String ? d['stress_label']! as String : null,
       stressProbability: _peluang(d['stress_probability']),
@@ -110,6 +112,10 @@ class HasilInferensi {
   final bool physioUsed;
   final bool simulated;
   final int ts;
+
+  /// Jarak ke batas kategori mood (heuristik 0..1, kontrak 3.3). Bukan peluang, jadi tidak
+  /// boleh tampil sebagai persen.
+  final double decisionMargin;
 
   /// Usulan 2.2.0: 0 Normal, 1 Stres Ringan, 2 Stres Akut (nama kelas menunggu KK-KELAS).
   /// null = jalur stres belum memberi hasil.

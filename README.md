@@ -22,7 +22,7 @@ Repositori ini menggantikan [Interface-Display](https://github.com/MoodInBME/Int
 </p>
 
 > [!NOTE]
-> **Status (7 Des 2026):** tampilan cermin dibangun `flutter build linux --release` (arm64) di Jetson pada 3 Des 2026 dan berjalan di layar potret 1080 x 1920 dengan data simulasi: beranda, ukur, hasil, latihan napas, cuaca, dan status mikrofon. Kartu hasil dari model nyata di Jetson belum teruji. Aplikasi pendamping Android belum dimulai.
+> **Status (13 Des 2026):** tampilan cermin punya layar standby (jam, cuaca), beranda, pengukuran 120 detik (hitung mundur, progress, lencana kualitas sinyal), SAM lewat gestur (valence lalu arousal, 1 sampai 9), hasil (mood, keyakinan mood, tingkat stres, SAM, lencana Model nyata, Data belum cukup, atau Data simulasi), tren 30 hari, pengaturan, dan latihan napas. Dibangun di Jetson pada 3 Des 2026; layar baru sesi 19 baru diuji di laptop (`flutter test`), uji di Jetson mengikuti runbook Hardware-Connections bagian 15. Aplikasi pendamping Android belum dimulai.
 
 ## Dua aplikasi, satu basis kode
 
@@ -63,6 +63,8 @@ Di Jetson, bangun sekali dengan `flutter build linux --release`, lalu jalankan `
 | `gesture/event` `pointer` | kursor lingkaran mengikuti telunjuk |
 | `gesture/event` `select` | menekan tombol di bawah kursor |
 | `gesture/event` `back` | kembali ke beranda |
+| `gesture/event` di standby | bangun ke beranda dan kirim `ui/command` `wake` (tidak memilih tombol) |
+| `weather/current` payload kosong | hapus kartu cuaca (pesan retained dihapus layanan cuaca) |
 | `voice/event` | `mulai_sesi`, `lihat_hasil`, `kembali`, `cuaca`, `latihan_napas` |
 | `signal/quality` | lencana sinyal; terputus bila tidak ada pesan lebih dari 5 detik |
 | `inference/result` | label suasana hati, detak jantung, HRV, lencana Model nyata atau Data simulasi; `quality_passed` false menampilkan "Data belum cukup, ulangi"; `decision_margin` tidak ditampilkan |
