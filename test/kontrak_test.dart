@@ -46,6 +46,17 @@ void main() {
     expect(KualitasSinyal.dariJson(pesan({'face_detected': false, 'snr_db': 9.0})).layak, isFalse);
   });
 
+  test('ambang SNR -3 dB sama dengan gerbang mutu layanan inferensi', () {
+    expect(KualitasSinyal.ambangSnrDb, -3.0);
+    expect(KualitasSinyal.dariJson(pesan({'face_detected': true, 'snr_db': -2.5})).layak, isTrue);
+    expect(KualitasSinyal.dariJson(pesan({'face_detected': true, 'snr_db': -3.5})).layak, isFalse);
+  });
+
+  test('versi kontrak tunggal 2.2.0, pesan 2.1.0 lama tetap terbaca', () {
+    expect(versiKontrak, '2.2.0');
+    expect(KualitasSinyal.dariJson(pesan({'face_detected': true, 'snr_db': 1.0}, versi: '2.1.0')).layak, isTrue);
+  });
+
   test('gestur memeriksa posisi sesuai jenis', () {
     final g = PeristiwaGestur.dariJson(
         pesan({'seq': 5, 'gesture': 'select', 'x': 0.4, 'y': 0.6, 'score': 0.9}));

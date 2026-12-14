@@ -94,7 +94,7 @@ class SumberSimulasi implements SumberPesan {
       });
       if (detik * 1000 >= jedaHasil.inMilliseconds) {
         t.cancel();
-        // Field stres mengikuti usulan kontrak 2.2.0 (ADR-18); angka hanya contoh tampilan.
+        // Field stres mengikuti kontrak 2.2.0 (ADR-18); angka hanya contoh tampilan.
         _terbit(
           Topik.hasil,
           {
@@ -111,7 +111,6 @@ class SumberSimulasi implements SumberPesan {
             'stress_label': 'Normal',
             'stress_probability': 0.72,
           },
-          versi: versiKontrakUsulan,
         );
       }
     }));

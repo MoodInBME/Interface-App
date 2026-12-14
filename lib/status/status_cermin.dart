@@ -15,7 +15,9 @@ import '../kontrak/kontrak.dart';
 /// Tren dan pengaturan dibuka dari beranda; napas dari beranda atau hasil.
 enum Layar { standby, beranda, ukur, sam, hasil, tren, pengaturan, napas }
 
-enum StatusSinyal { menunggu, baik, kurang, terputus }
+/// kurang = wajah tidak terdeteksi; lemah = wajah ada tetapi SNR pulsa di bawah ambang;
+/// menunggu = belum ada pesan, atau wajah ada tetapi SNR belum terhitung (10 detik pertama).
+enum StatusSinyal { menunggu, baik, kurang, lemah, terputus }
 
 /// Status mikrofon yang ditampilkan: siap (tidak merekam) atau mendengarkan satu perintah.
 /// Audio tidak pernah sampai ke UI; status ini hanya mengikuti permintaan dan niat suara.
@@ -111,7 +113,12 @@ class StatusCermin extends ChangeNotifier {
     final t = _sinyalTerakhir;
     if (s == null || t == null) return StatusSinyal.menunggu;
     if (_jam().difference(t) > batasSinyal) return StatusSinyal.terputus;
-    return s.layak ? StatusSinyal.baik : StatusSinyal.kurang;
+    if (s.layak) return StatusSinyal.baik;
+    if (!s.wajah) return StatusSinyal.kurang;
+    // Jetson 13 Des: label "Wajah kurang terlihat" muncul saat wajah terdeteksi tetapi SNR
+    // belum ada, sehingga pengguna mengira layar macet (ledger jetson2 butir 10).
+    if (s.snrDb == null) return StatusSinyal.menunggu;
+    return StatusSinyal.lemah;
   }
 
   void _interaksi() => _interaksiTerakhir = _jam();

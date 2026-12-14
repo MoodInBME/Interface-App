@@ -130,6 +130,16 @@ void main() {
     expect(status.statusSinyal, StatusSinyal.terputus);
   });
 
+  test('wajah ada tanpa SNR = menunggu, SNR rendah = lemah, tanpa wajah = kurang', () {
+    final status = StatusCermin(SumberUji(), jam: () => DateTime(2026, 12, 14, 9));
+    status.terima(PesanMasuk(Topik.kualitasSinyal, pesan({'face_detected': true, 'snr_db': null})));
+    expect(status.statusSinyal, StatusSinyal.menunggu);
+    status.terima(PesanMasuk(Topik.kualitasSinyal, pesan({'face_detected': true, 'snr_db': -6.0})));
+    expect(status.statusSinyal, StatusSinyal.lemah);
+    status.terima(PesanMasuk(Topik.kualitasSinyal, pesan({'face_detected': false, 'snr_db': null})));
+    expect(status.statusSinyal, StatusSinyal.kurang);
+  });
+
   testWidgets('niat suara dan gestur kembali', (tester) async {
     final (sumber, status) = await pasang(tester);
     await tester.tap(find.text('Perintah suara'));

@@ -6,6 +6,10 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ## [Unreleased]
 
+### Diubah
+
+- Sesi 20 **[lintas repo]**: kontrak 2.2.0 untuk semua pesan keluar. Ambang SNR badge sinyal -3 dB (sama dengan gerbang mutu layanan inferensi). Status sinyal membedakan wajah tidak terlihat, sinyal masih dikumpulkan, dan sinyal denyut lemah.
+
 ### Diperbaiki
 
 - Sesi 19: lencana global "Data simulasi" tidak lagi dipicu pesan cuaca atau suara simulasi. Satu pesan cuaca simulasi yang di-retain broker dulu menandai seluruh layar sebagai simulasi, termasuk hasil dari model nyata (log Jetson 7 Des, J8). Sekarang lencana global hanya untuk sumber simulasi di aplikasi atau hasil bertanda `simulated`; cuaca simulasi ditandai di kartunya.

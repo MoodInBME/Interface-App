@@ -209,6 +209,7 @@ class _LayarCerminState extends State<LayarCermin> {
       StatusSinyal.menunggu => ('Menunggu sinyal', Warna.terputus),
       StatusSinyal.baik => ('Sinyal baik', Warna.sinyalBaik),
       StatusSinyal.kurang => ('Sinyal buruk', Warna.sinyalBuruk),
+      StatusSinyal.lemah => ('Sinyal lemah', Warna.sinyalBuruk),
       StatusSinyal.terputus => ('Sinyal terputus', Warna.terputus),
     };
     return _Lencana(teks, warna, besar: besar);
@@ -264,6 +265,8 @@ class _LayarCerminState extends State<LayarCermin> {
     final pesan = switch (s.statusSinyal) {
       StatusSinyal.kurang => 'Wajah kurang terlihat. Hadap ke cermin.',
       StatusSinyal.terputus => 'Sinyal terhenti. Pastikan wajah terlihat kamera.',
+      StatusSinyal.lemah => 'Sinyal denyut lemah. Tetap diam dan jangan bicara.',
+      StatusSinyal.menunggu => 'Mengumpulkan sinyal. Tetap diam dan jangan bicara.',
       _ => 'Tetap diam dan jangan bicara.',
     };
     return Column(

@@ -5,11 +5,10 @@
 
 import 'dart:convert';
 
-const versiKontrak = '2.1.0';
-
-/// Versi usulan ADR-18 (Diusulkan): field tingkat stres di inference/result. Hanya dipakai
-/// sumber simulasi sampai kontrak 2.2.0 disetujui; field baru bersifat opsional.
-const versiKontrakUsulan = '2.2.0';
+/// Kontrak 2.2.0 (ADR-18 diterima 14 Des 2026): semua topik memakai satu versi. Field
+/// tingkat stres dan gerbang mutu di inference/result bersifat opsional, sehingga pesan
+/// 2.1.0 lama tetap terbaca.
+const versiKontrak = '2.2.0';
 
 abstract final class Topik {
   static const presence = 'moodin/presence';
@@ -117,16 +116,16 @@ class HasilInferensi {
   /// boleh tampil sebagai persen.
   final double decisionMargin;
 
-  /// Usulan 2.2.0: 0 Normal, 1 Stres Ringan, 2 Stres Akut (nama kelas menunggu KK-KELAS).
+  /// Kontrak 2.2.0: 0 Normal, 1 Stres Ringan, 2 Stres Akut (nama kelas menunggu KK-KELAS).
   /// null = jalur stres belum memberi hasil.
   final int? stressLevel;
   final String? stressLabel;
 
-  /// Usulan 2.2.0: peluang terkalibrasi untuk kelas stres terpilih, boleh tampil sebagai
+  /// Kontrak 2.2.0: peluang terkalibrasi untuk kelas stres terpilih, boleh tampil sebagai
   /// persen. Berbeda dengan decision_margin, yang menurut kontrak bukan peluang.
   final double? stressProbability;
 
-  /// Usulan 2.2.0: gerbang mutu sesi. false = data belum cukup; kategori mood tidak boleh
+  /// Kontrak 2.2.0: gerbang mutu sesi. false = data belum cukup; kategori mood tidak boleh
   /// ditampilkan. null = pesan 2.1.0 tanpa gerbang (dianggap lulus, seperti sebelumnya).
   final bool? qualityPassed;
   final double? faceTrackedRatio;
@@ -165,7 +164,9 @@ class KualitasSinyal {
     );
   }
 
-  static const ambangSnrDb = 3.0;
+  // Sama dengan gerbang mutu layanan inferensi (min_snr_db -3 dB, ISU-140); ambang lama 3 dB
+  // membuat badge "sinyal buruk" hampir selalu menyala di Jetson 13 Des (SNR -2,5 sampai 1 dB).
+  static const ambangSnrDb = -3.0;
   final bool wajah;
   final bool layak;
   final double? snrDb;
